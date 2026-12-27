@@ -15,6 +15,8 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { parseAgentSettings, agentPreferencePrompt } from "@/lib/agent-settings";
 import { AGENT_DOMAIN_KNOWLEDGE } from "@/lib/agent-knowledge";
 import { parseAgents, resolveAgent } from "@/lib/agents";
+import { collectNewToolCalls, providerForModel } from "@/lib/execution";
+import { finishExecutionRun, startExecutionRun } from "@/lib/ai/execution-log.server";
 
 const SYSTEM = `أنت AzCodex، وكيل هندسة وتشغيل ذكي لمجموعة العزب (Alazab Group).
 تساعد في تطوير البرمجيات، Frappe و ERPNext، Git، البنية التحتية، والتشخيص.
@@ -35,6 +37,13 @@ function json(status: number, error: string) {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function chatErrorMessage(err: unknown) {
+  const msg = String((err as Error)?.message ?? err);
+  if (msg.includes("402")) return "نفد رصيد الذكاء الاصطناعي.";
+  if (msg.includes("429")) return "تم تجاوز حد الطلبات، حاول بعد قليل.";
+  return "تعذر إكمال الرد.";
 }
 
 export const Route = createFileRoute("/api/chat")({
@@ -82,9 +91,11 @@ export const Route = createFileRoute("/api/chat")({
         const isFoundry = agent.model === "foundry";
         const isOpenAI = agent.model.startsWith("openai/");
         const isGemini = agent.model.startsWith("google/");
+        const isDeepSeek = agent.model.startsWith("deepseek/");
         if (isFoundry && !foundryConfigured()) return json(503, "Foundry credentials are not configured");
         if (isOpenAI && !process.env["OPENAI_API_KEY"]) return json(503, "OpenAI credentials are not configured");
         if (isGemini && !process.env["GEMINI_API_KEY"]) return json(503, "Gemini credentials are not configured");
+        if (isDeepSeek && !process.env["DEEPSEEK_API_KEY"]) return json(503, "DeepSeek credentials are not configured");
         const useOllama = agent.model.startsWith("ollama/");
         let ollama: Awaited<ReturnType<typeof ollamaCapabilities>> | undefined;
         if (useOllama) {
@@ -106,8 +117,21 @@ export const Route = createFileRoute("/api/chat")({
                   apiKey: process.env["GEMINI_API_KEY"]!,
                   baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
                 }).chat(agent.model.slice("google/".length))
-              : null;
+              : isDeepSeek
+                ? createOpenAI({
+                    apiKey: process.env["DEEPSEEK_API_KEY"]!,
+                    baseURL: "https://api.deepseek.com/v1",
+                  }).chat(agent.model.slice("deepseek/".length))
+                : null;
         if (!model) return json(400, "Unsupported agent provider");
+
+        const runId = await startExecutionRun(supabase, {
+          ownerId: userId,
+          threadId,
+          provider: providerForModel(agent.model),
+          modelId: agent.model,
+          metadata: { agentId: agent.id, source: "chat" },
+        });
 
         const result = streamText({
           model,
@@ -134,11 +158,16 @@ export const Route = createFileRoute("/api/chat")({
           sendReasoning: true,
           onError: (err) => {
             console.error("chat error", err);
-            if (useOllama) return ollamaErrorMessage(err);
-            const msg = String((err as Error)?.message ?? err);
-            if (msg.includes("402")) return "نفد رصيد الذكاء الاصطناعي.";
-            if (msg.includes("429")) return "تم تجاوز حد الطلبات، حاول بعد قليل.";
-            return "تعذر إكمال الرد.";
+            const message = useOllama ? ollamaErrorMessage(err) : chatErrorMessage(err);
+            if (runId) {
+              void finishExecutionRun(supabase, {
+                ownerId: userId,
+                runId,
+                status: "failed",
+                errorMessage: message,
+              });
+            }
+            return message;
           },
           onFinish: async ({ messages: all }) => {
             const rows = all.map((m) => ({
@@ -168,6 +197,14 @@ export const Route = createFileRoute("/api/chat")({
               .update(update)
               .eq("id", threadId);
             if (tErr) console.error("update thread failed", tErr);
+            if (runId) {
+              await finishExecutionRun(supabase, {
+                ownerId: userId,
+                runId,
+                status: "succeeded",
+                toolCalls: collectNewToolCalls(messages, all),
+              });
+            }
           },
         });
         return response;

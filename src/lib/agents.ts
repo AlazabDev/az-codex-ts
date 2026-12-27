@@ -4,6 +4,7 @@ export const AGENT_MODELS = [
   { id: "foundry", label: "Microsoft Foundry" },
   { id: "openai/gpt-6-astra", label: "GPT-6 Astra" },
   { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash (سريع)" },
+  { id: "deepseek/deepseek-chat", label: "DeepSeek Chat" },
 ] as const;
 export const ollamaModelSchema = z.custom<`ollama/${string}`>(
   (value) =>
@@ -11,7 +12,7 @@ export const ollamaModelSchema = z.custom<`ollama/${string}`>(
   "اسم نموذج Ollama غير صالح",
 );
 export const agentModelSchema = z.union([
-  z.enum(["foundry", "openai/gpt-6-astra", "google/gemini-2.5-flash"]),
+  z.enum(["foundry", "openai/gpt-6-astra", "google/gemini-2.5-flash", "deepseek/deepseek-chat"]),
   ollamaModelSchema,
 ]);
 export type AgentModel = z.infer<typeof agentModelSchema>;

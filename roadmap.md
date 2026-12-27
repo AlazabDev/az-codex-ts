@@ -16,3 +16,10 @@
 - [ ] Add Arabic conversation summaries and action items through AI Gateway.
 - [ ] Add private conversation attachment upload and download.
 - [ ] Verify authenticated flows and report connection blockers.
+
+# MCP and execution observability
+- [x] Record chat runs, events, and tool calls in `az_execution_runs`, `az_execution_events`, and `az_tool_calls`.
+- [x] Add an authenticated read-only MCP endpoint (`/api/mcp`) for GitHub, Frappe, and web search tools.
+- [x] Add the DeepSeek Chat model option and a server-side gateway health probe (`/api/gateway-health`).
+- [ ] Link agent profiles, provider connections, and models to their `az_` tables.
+- [ ] Add per-agent connection checks for Foundry targets and provider keys.

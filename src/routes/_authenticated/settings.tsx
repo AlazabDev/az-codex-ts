@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Bot, CheckCircle2, CircleAlert, Loader2, Monitor, Moon, Palette, Save, Shield, Sun, UserRound, Users, Wifi } from "lucide-react";
 import { AgentsManager } from "@/components/AgentsManager";
+import { GatewayHealthCard } from "@/components/GatewayHealthCard";
+import { McpInfoCard } from "@/components/McpInfoCard";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -141,6 +143,8 @@ function SettingsPage() {
               <div className="space-y-2"><Label htmlFor="agent-instructions">تعليمات مخصصة</Label><Textarea id="agent-instructions" rows={5} maxLength={2000} value={settings.instructions} onChange={(e) => patchSettings({ instructions: e.target.value })} /><p dir="ltr" className="text-left text-xs text-muted-foreground">{settings.instructions.length} / 2000</p></div>
               <Button type="submit" disabled={saving !== null}><Save />{saving === "agent" ? "جارٍ الحفظ…" : "حفظ إعدادات الوكيل"}</Button>
             </form>
+            <GatewayHealthCard />
+            <McpInfoCard />
           </TabsContent>
           <TabsContent value="security" className="max-w-2xl">
             <h2 className="mb-6 text-xl font-semibold">تغيير كلمة المرور</h2>

@@ -17,6 +17,8 @@ import { Route as AuthenticatedFrappeRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiGatewayHealthRouteImport } from './routes/api/gateway-health'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AuthenticatedChatIndexRouteImport } from './routes/_authenticated/chat.index'
 import { Route as AuthenticatedChatThreadIdRouteImport } from './routes/_authenticated/chat.$threadId'
 import { Route as OauthGithubReturnRouteImport } from './routes/oauth/github/return'
@@ -60,6 +62,16 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGatewayHealthRoute = ApiGatewayHealthRouteImport.update({
+  id: '/api/gateway-health',
+  path: '/api/gateway-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedChatIndexRoute = AuthenticatedChatIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -85,6 +97,8 @@ export interface FileRoutesByFullPath {
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/gateway-health': typeof ApiGatewayHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
@@ -96,6 +110,8 @@ export interface FileRoutesByTo {
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/gateway-health': typeof ApiGatewayHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/chat': typeof AuthenticatedChatIndexRoute
@@ -110,6 +126,8 @@ export interface FileRoutesById {
   '/_authenticated/github': typeof AuthenticatedGithubRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/gateway-health': typeof ApiGatewayHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/_authenticated/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
@@ -124,6 +142,8 @@ export interface FileRouteTypes {
     | '/github'
     | '/settings'
     | '/api/chat'
+    | '/api/gateway-health'
+    | '/api/mcp'
     | '/chat/$threadId'
     | '/oauth/github/return'
     | '/chat/'
@@ -135,6 +155,8 @@ export interface FileRouteTypes {
     | '/github'
     | '/settings'
     | '/api/chat'
+    | '/api/gateway-health'
+    | '/api/mcp'
     | '/chat/$threadId'
     | '/oauth/github/return'
     | '/chat'
@@ -148,6 +170,8 @@ export interface FileRouteTypes {
     | '/_authenticated/github'
     | '/_authenticated/settings'
     | '/api/chat'
+    | '/api/gateway-health'
+    | '/api/mcp'
     | '/_authenticated/chat/$threadId'
     | '/oauth/github/return'
     | '/_authenticated/chat/'
@@ -158,6 +182,8 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiGatewayHealthRoute: typeof ApiGatewayHealthRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   OauthGithubReturnRoute: typeof OauthGithubReturnRoute
 }
 
@@ -219,6 +245,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gateway-health': {
+      id: '/api/gateway-health'
+      path: '/api/gateway-health'
+      fullPath: '/api/gateway-health'
+      preLoaderRoute: typeof ApiGatewayHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/chat/': {
       id: '/_authenticated/chat/'
       path: '/'
@@ -278,6 +318,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiGatewayHealthRoute: ApiGatewayHealthRoute,
+  ApiMcpRoute: ApiMcpRoute,
   OauthGithubReturnRoute: OauthGithubReturnRoute,
 }
 export const routeTree = rootRouteImport

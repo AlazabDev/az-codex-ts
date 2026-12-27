@@ -42,6 +42,29 @@ export function normalizeGatewayUrl(value: string) {
   return `${parsed.origin}${path}`;
 }
 
+export function parseAllowedGatewayOrigins(raw: string | undefined): string[] {
+  const origins = new Set<string>();
+  for (const value of (raw ?? "").split(",")) {
+    const trimmed = value.trim();
+    if (!trimmed) continue;
+    try {
+      origins.add(new URL(trimmed).origin);
+    } catch {
+      // Ignore malformed entries; the default gateway stays enforced.
+    }
+  }
+  if (origins.size === 0) origins.add(new URL(DEFAULT_GATEWAY_URL).origin);
+  return [...origins];
+}
+
+export function isGatewayUrlAllowed(value: string, allowedOrigins: readonly string[]): boolean {
+  try {
+    return allowedOrigins.includes(new URL(value).origin);
+  } catch {
+    return false;
+  }
+}
+
 export function loadGatewayUrl() {
   if (typeof window === "undefined") return DEFAULT_GATEWAY_URL;
   return window.localStorage.getItem(STORAGE_KEY) ?? DEFAULT_GATEWAY_URL;
@@ -55,32 +78,28 @@ export function saveGatewayUrl(value: string) {
   return normalized;
 }
 
-export async function checkGatewayHealth(value: string): Promise<GatewayHealthResult> {
+export async function checkGatewayHealth(value: string, accessToken?: string): Promise<GatewayHealthResult> {
   const url = normalizeGatewayUrl(value);
-  const checks = await Promise.all(
-    HEALTH_PATHS.map(async (path): Promise<GatewayHealthCheck> => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(`${url}/${path}`, {
-          method: "GET",
-          mode: "cors",
-          cache: "no-store",
-          headers: { Accept: "application/json, text/plain" },
-          signal: controller.signal,
-        });
-        const detail = (await response.text()).trim().slice(0, 180);
-        return { path, status: response.status, ok: response.ok, detail: detail || response.statusText };
-      } catch (error) {
-        const detail = error instanceof Error && error.name === "AbortError"
-          ? "The request timed out."
-          : "The gateway could not be reached from this app.";
-        return { path, status: null, ok: false, detail };
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    }),
-  );
-
-  return { url, checks };
+  let response: Response;
+  try {
+    response = await fetch("/api/gateway-health", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify({ url }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("تعذر الوصول إلى خدمة فحص البوابة.");
+  }
+  const payload = (await response.json().catch(() => null)) as
+    | ({ error?: string } & Partial<GatewayHealthResult>)
+    | null;
+  if (!response.ok) throw new Error(payload?.error ?? "تعذر فحص البوابة.");
+  if (typeof payload?.url !== "string" || !Array.isArray(payload.checks)) {
+    throw new Error("استجابة فحص البوابة غير صالحة.");
+  }
+  return { url: payload.url, checks: payload.checks };
 }
