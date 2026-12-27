@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedExecutionsRouteImport } from './routes/_authenticated/executions'
 import { Route as AuthenticatedFrappeRouteImport } from './routes/_authenticated/frappe'
 import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -40,6 +41,11 @@ const AuthRoute = AuthRouteImport.update({
 const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedExecutionsRoute = AuthenticatedExecutionsRouteImport.update({
+  id: '/executions',
+  path: '/executions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFrappeRoute = AuthenticatedFrappeRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof AuthenticatedChatRouteWithChildren
+  '/executions': typeof AuthenticatedExecutionsRoute
   '/frappe': typeof AuthenticatedFrappeRoute
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/executions': typeof AuthenticatedExecutionsRoute
   '/frappe': typeof AuthenticatedFrappeRoute
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/chat': typeof AuthenticatedChatRouteWithChildren
+  '/_authenticated/executions': typeof AuthenticatedExecutionsRoute
   '/_authenticated/frappe': typeof AuthenticatedFrappeRoute
   '/_authenticated/github': typeof AuthenticatedGithubRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/executions'
     | '/frappe'
     | '/github'
     | '/settings'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/executions'
     | '/frappe'
     | '/github'
     | '/settings'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/chat'
+    | '/_authenticated/executions'
     | '/_authenticated/frappe'
     | '/_authenticated/github'
     | '/_authenticated/settings'
@@ -215,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/executions': {
+      id: '/_authenticated/executions'
+      path: '/executions'
+      fullPath: '/executions'
+      preLoaderRoute: typeof AuthenticatedExecutionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/frappe': {
@@ -298,6 +317,7 @@ const AuthenticatedChatRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatRoute: typeof AuthenticatedChatRouteWithChildren
+  AuthenticatedExecutionsRoute: typeof AuthenticatedExecutionsRoute
   AuthenticatedFrappeRoute: typeof AuthenticatedFrappeRoute
   AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -305,6 +325,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatRoute: AuthenticatedChatRouteWithChildren,
+  AuthenticatedExecutionsRoute: AuthenticatedExecutionsRoute,
   AuthenticatedFrappeRoute: AuthenticatedFrappeRoute,
   AuthenticatedGithubRoute: AuthenticatedGithubRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
