@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   thread: vi.fn(),
   upsert: vi.fn(),
   update: vi.fn(),
+  runInsert: vi.fn(),
+  runUpdate: vi.fn(),
+  eventInsert: vi.fn(),
+  toolInsert: vi.fn(),
   stream: vi.fn(),
   foundry: vi.fn(),
   tools: vi.fn(),
@@ -15,13 +19,23 @@ vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unkn
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     auth: { getUser: mocks.user },
-    from: (table: string) =>
-      table === "messages"
-        ? { upsert: mocks.upsert }
-        : {
-            select: () => ({ eq: () => ({ maybeSingle: mocks.thread }) }),
-            update: (value: unknown) => ({ eq: () => mocks.update(value) }),
-          },
+    from: (table: string) => {
+      if (table === "messages") return { upsert: mocks.upsert };
+      if (table === "az_execution_runs") {
+        return {
+          insert: mocks.runInsert,
+          update: (value: unknown) => ({
+            eq: () => ({ eq: () => mocks.runUpdate(value) }),
+          }),
+        };
+      }
+      if (table === "az_execution_events") return { insert: mocks.eventInsert };
+      if (table === "az_tool_calls") return { insert: mocks.toolInsert };
+      return {
+        select: () => ({ eq: () => ({ maybeSingle: mocks.thread }) }),
+        update: (value: unknown) => ({ eq: () => mocks.update(value) }),
+      };
+    },
   }),
 }));
 vi.mock("@/lib/ai/foundry.server", () => ({
@@ -67,6 +81,7 @@ beforeEach(() => {
   vi.stubEnv("OPENAI_API_KEY", "");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "test-public-key");
   vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("DEEPSEEK_API_KEY", "");
   vi.stubEnv("OLLAMA_BASE_URL", "http://localhost:11434");
   mocks.foundry.mockReturnValue(false);
   mocks.user.mockResolvedValue({
@@ -79,6 +94,7 @@ beforeEach(() => {
               { id: "local", name: "Local", model: "ollama/qwen:8b" },
               { id: "azure", name: "Azure", model: "foundry" },
               { id: "cloud", name: "Cloud", model: "openai/gpt-6-astra" },
+              { id: "deepseek", name: "DeepSeek", model: "deepseek/deepseek-chat" },
             ],
             activeId: "local",
           },
@@ -89,6 +105,10 @@ beforeEach(() => {
   mocks.thread.mockResolvedValue({ data: { id: "t1", title: "محادثة جديدة" } });
   mocks.upsert.mockResolvedValue({ error: null });
   mocks.update.mockResolvedValue({ error: null });
+  mocks.runInsert.mockResolvedValue({ error: null });
+  mocks.runUpdate.mockResolvedValue({ error: null });
+  mocks.eventInsert.mockResolvedValue({ error: null });
+  mocks.toolInsert.mockResolvedValue({ error: null });
   mocks.tools.mockReturnValue({ marker: {} });
   mocks.stream.mockReturnValue({
     toUIMessageStreamResponse: vi.fn().mockReturnValue(new Response("stream")),
@@ -126,6 +146,16 @@ describe("chat provider routing", () => {
     expect(args.providerOptions).toEqual({});
     expect(args.tools).toBeUndefined();
     expect(args.system).toContain("AzCodex");
+    expect(mocks.runInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        owner_id: "user1",
+        thread_id: "t1",
+        provider: "ollama",
+        model_id: "ollama/qwen:8b",
+        status: "running",
+        agent_id: null,
+      }),
+    );
     const options = mocks.stream.mock.results[0]!.value.toUIMessageStreamResponse.mock.calls[0]![0];
     await options.onFinish({
       messages: [
@@ -145,6 +175,12 @@ describe("chat provider routing", () => {
       { onConflict: "thread_id,sdk_id" },
     );
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ title: "مرحبا" }));
+    expect(mocks.runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "succeeded", error_message: null }),
+    );
+    expect(mocks.eventInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ event_type: "run_finished" }),
+    );
   });
 
   it("does not send tools to models that do not support them", async () => {
@@ -186,6 +222,21 @@ describe("chat provider routing", () => {
 
   it("requires OpenAI credentials for direct OpenAI models", async () => {
     expect((await post({ request: request("test-token", "cloud") })).status).toBe(503);
+    expect(mocks.stream).not.toHaveBeenCalled();
+  });
+
+  it("routes DeepSeek directly with configured credentials", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "test-deepseek-key");
+    const response = await post({ request: request("test-token", "deepseek") });
+    expect(await response.text()).toBe("stream");
+    const args = mocks.stream.mock.calls[0]![0];
+    expect(args.model.modelId).toBe("deepseek-chat");
+    expect(args.providerOptions).toEqual({});
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("requires DeepSeek credentials for DeepSeek models", async () => {
+    expect((await post({ request: request("test-token", "deepseek") })).status).toBe(503);
     expect(mocks.stream).not.toHaveBeenCalled();
   });
 });

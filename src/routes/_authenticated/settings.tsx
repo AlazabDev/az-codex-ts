@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Bot, CheckCircle2, CircleAlert, Loader2, Monitor, Moon, Palette, Save, Shield, Sun, UserRound, Users, Wifi } from "lucide-react";
 import { AgentsManager } from "@/components/AgentsManager";
+import { GatewayHealthCard } from "@/components/GatewayHealthCard";
+import { McpInfoCard } from "@/components/McpInfoCard";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -94,7 +96,7 @@ function SettingsPage() {
       </header>
       <main className="mx-auto max-w-5xl px-5 py-9">
         <h1 className="text-3xl font-semibold">الإعدادات</h1>
-        <nav className="mt-5 flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/github">GitHub</Link></Button><Button asChild variant="outline"><Link to="/frappe">Frappe / ERPNext</Link></Button></nav>
+        <nav className="mt-5 flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/github">GitHub</Link></Button><Button asChild variant="outline"><Link to="/frappe">Frappe / ERPNext</Link></Button><Button asChild variant="outline"><Link to="/executions">تنفيذات الوكلاء</Link></Button></nav>
         <Tabs defaultValue={tab ?? "account"} dir="rtl" className="mt-8">
           <TabsList className="mb-7 flex h-auto w-full flex-wrap justify-start gap-1 bg-muted p-1 sm:w-fit">
             <TabsTrigger value="account" className="gap-2"><UserRound className="size-4" /> الحساب</TabsTrigger>
@@ -141,6 +143,8 @@ function SettingsPage() {
               <div className="space-y-2"><Label htmlFor="agent-instructions">تعليمات مخصصة</Label><Textarea id="agent-instructions" rows={5} maxLength={2000} value={settings.instructions} onChange={(e) => patchSettings({ instructions: e.target.value })} /><p dir="ltr" className="text-left text-xs text-muted-foreground">{settings.instructions.length} / 2000</p></div>
               <Button type="submit" disabled={saving !== null}><Save />{saving === "agent" ? "جارٍ الحفظ…" : "حفظ إعدادات الوكيل"}</Button>
             </form>
+            <GatewayHealthCard />
+            <McpInfoCard />
           </TabsContent>
           <TabsContent value="security" className="max-w-2xl">
             <h2 className="mb-6 text-xl font-semibold">تغيير كلمة المرور</h2>
