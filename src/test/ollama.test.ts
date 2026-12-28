@@ -52,6 +52,8 @@ describe("Ollama model configuration", () => {
   });
   it("rejects missing server credentials", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY_2", "");
     expect(() => ollamaConfig()).toThrow();
   });
   it("rejects non-HTTPS project URLs", () => {

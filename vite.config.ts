@@ -6,7 +6,10 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv, type Plugin } from "vite";
-import { resolveSupabaseEnv } from "./src/integrations/supabase/env";
+import {
+  resolveSupabaseEnv,
+  resolveSupabaseServiceRoleKey,
+} from "./src/integrations/supabase/env";
 
 const envMode =
   process.env["NODE_ENV"] === "production"
@@ -17,10 +20,18 @@ const envMode =
 
 // Public Supabase credentials are resolved on the config side and injected so
 // the browser never receives an unresolved "process.env.X" alias string.
-const supabaseEnv = resolveSupabaseEnv({
+const resolvedEnv = {
   ...loadEnv(envMode, process.cwd(), ""),
   ...process.env,
-});
+};
+const supabaseEnv = resolveSupabaseEnv(resolvedEnv);
+
+// SSR code reads secrets from process.env, which Vite does not populate from
+// .env files. Assign only on the Node side so the browser bundle never sees it.
+if (!process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
+  const serviceRoleKey = resolveSupabaseServiceRoleKey(resolvedEnv);
+  if (serviceRoleKey) process.env["SUPABASE_SERVICE_ROLE_KEY"] = serviceRoleKey;
+}
 
 const SUPABASE_ENV_MODULE = "/src/integrations/supabase/env.ts";
 

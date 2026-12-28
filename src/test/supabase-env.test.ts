@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { expandEnvAlias, resolveSupabaseEnv } from "@/integrations/supabase/env";
+import {
+  expandEnvAlias,
+  resolveSupabaseEnv,
+  resolveSupabaseServiceRoleKey,
+} from "@/integrations/supabase/env";
 
 const KEY = "sb_publishable_test_key";
 
@@ -97,5 +101,34 @@ describe("resolveSupabaseEnv", () => {
 
   it("expands braces syntax and trims whitespace", () => {
     expect(expandEnvAlias({ OTHER: " value ", TARGET: "${OTHER}" }, " process.env.TARGET ")).toBe("value");
+  });
+});
+
+describe("resolveSupabaseServiceRoleKey", () => {
+  const SECRET = "sb_secret_test_key";
+
+  it("prefers SUPABASE_SERVICE_ROLE_KEY and follows aliases", () => {
+    expect(
+      resolveSupabaseServiceRoleKey({
+        SUPABASE_SERVICE_ROLE_KEY: "process.env.SUPABASE_SERVICE_ROLE_KEY_2",
+        SUPABASE_SERVICE_ROLE_KEY_2: SECRET,
+      }),
+    ).toBe(SECRET);
+  });
+
+  it("falls back to the new secret key", () => {
+    expect(resolveSupabaseServiceRoleKey({ SUPABASE_SECRET_KEY: SECRET })).toBe(SECRET);
+  });
+
+  it("falls back to the suffixed service role variable available in preview", () => {
+    expect(resolveSupabaseServiceRoleKey({ SUPABASE_SERVICE_ROLE_KEY_2: SECRET })).toBe(SECRET);
+  });
+
+  it("ignores self-referencing aliases", () => {
+    expect(
+      resolveSupabaseServiceRoleKey({
+        SUPABASE_SERVICE_ROLE_KEY: "process.env.SUPABASE_SERVICE_ROLE_KEY",
+      }),
+    ).toBeUndefined();
   });
 });

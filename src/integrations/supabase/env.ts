@@ -26,7 +26,11 @@ const CREDENTIAL_KEYS: ReadonlyArray<readonly [string, string]> = [
 
 const PROJECT_ID_KEYS = ['VITE_SUPABASE_PROJECT_ID', 'SUPABASE_PROJECT_ID', 'SUPABASE_PROJECT_ID_2'];
 
-const SERVICE_ROLE_KEYS = ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY'];
+const SERVICE_ROLE_KEYS = [
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_SECRET_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY_2',
+];
 
 export function expandEnvAlias(env: SupabaseEnvInput, value: string | undefined): string | undefined {
   let current = value?.trim();
@@ -115,6 +119,10 @@ export function getSupabaseEnv(): SupabaseEnv {
   };
 }
 
+export function resolveSupabaseServiceRoleKey(env: SupabaseEnvInput): string | undefined {
+  return firstValue(env, SERVICE_ROLE_KEYS);
+}
+
 export function getSupabaseServiceRoleKey(): string | undefined {
-  return firstValue(processEnv(), SERVICE_ROLE_KEYS);
+  return resolveSupabaseServiceRoleKey(processEnv());
 }

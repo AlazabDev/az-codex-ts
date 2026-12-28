@@ -54,6 +54,8 @@ describe("deployment authentication", () => {
   });
   it("rejects missing service credentials", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY_2", "");
     expect(() => ollamaConfig()).toThrow();
   });
 });
