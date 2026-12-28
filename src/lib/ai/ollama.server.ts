@@ -2,6 +2,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type UIMessage } from "ai";
 import { z } from "zod";
 import { ollamaModelSchema } from "@/lib/agents";
+import { getSupabaseEnv, getSupabaseServiceRoleKey } from "@/integrations/supabase/env";
 
 export class OllamaError extends Error {
   constructor(
@@ -37,8 +38,8 @@ export const OLLAMA_BASE_URL = "https://ollama.alazab.com";
 export const OLLAMA_TEST_TIMEOUT_MS = 300_000;
 
 export function ollamaConfig() {
-  const projectURL = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const projectURL = getSupabaseEnv().url;
+  const key = getSupabaseServiceRoleKey();
   if (!projectURL || !key) throw new OllamaError(
     "configuration",
     "يلزم إعداد SUPABASE_URL وSUPABASE_SERVICE_ROLE_KEY على خادم AZ-Codex للوصول إلى Edge Function.",

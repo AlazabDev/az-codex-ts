@@ -12,6 +12,7 @@ import { foundryConfigured, foundryProvider } from "@/lib/ai/foundry.server";
 import { benchTools, benchToolsEnabled } from "@/lib/ai/bench-tools.server";
 import { integrationTools } from "@/lib/ai/integration-tools.server";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { getSupabaseEnv } from "@/integrations/supabase/env";
 import { parseAgentSettings, agentPreferencePrompt } from "@/lib/agent-settings";
 import { AGENT_DOMAIN_KNOWLEDGE } from "@/lib/agent-knowledge";
 import { parseAgents, resolveAgent } from "@/lib/agents";
@@ -53,9 +54,12 @@ export const Route = createFileRoute("/api/chat")({
         const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
         if (!token) return json(401, "يجب تسجيل الدخول");
 
+        const { url: supabaseUrl, publishableKey: supabaseKey } = getSupabaseEnv();
+        if (!supabaseUrl || !supabaseKey) return json(500, "إعدادات الخادم غير مكتملة.");
+
         const supabase = createClient<Database>(
-          process.env["SUPABASE_URL"]!,
-          process.env["SUPABASE_PUBLISHABLE_KEY"]!,
+          supabaseUrl,
+          supabaseKey,
           {
             global: { headers: { Authorization: `Bearer ${token}` } },
             auth: { persistSession: false, autoRefreshToken: false, storage: undefined },

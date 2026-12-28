@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { getSupabaseEnv } from "@/integrations/supabase/env";
 import { logMcpToolCall } from "@/lib/ai/execution-log.server";
 import {
   handleMcpMessage,
@@ -74,8 +75,7 @@ export const Route = createFileRoute("/api/mcp")({
           );
         }
 
-        const supabaseUrl = process.env["SUPABASE_URL"];
-        const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+        const { url: supabaseUrl, publishableKey: supabaseKey } = getSupabaseEnv();
         if (!supabaseUrl || !supabaseKey)
           return jsonResponse(500, { error: "Server configuration is incomplete" });
 
