@@ -13,15 +13,18 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedDocumentsRouteImport } from './routes/_authenticated/documents'
 import { Route as AuthenticatedExecutionsRouteImport } from './routes/_authenticated/executions'
 import { Route as AuthenticatedFrappeRouteImport } from './routes/_authenticated/frappe'
 import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiDocumentsRouteImport } from './routes/api/documents'
 import { Route as ApiGatewayHealthRouteImport } from './routes/api/gateway-health'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AuthenticatedChatIndexRouteImport } from './routes/_authenticated/chat.index'
 import { Route as AuthenticatedChatThreadIdRouteImport } from './routes/_authenticated/chat.$threadId'
+import { Route as ApiDocumentsExtractRouteImport } from './routes/api/documents.extract'
 import { Route as OauthGithubReturnRouteImport } from './routes/oauth/github/return'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +44,11 @@ const AuthRoute = AuthRouteImport.update({
 const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDocumentsRoute = AuthenticatedDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedExecutionsRoute = AuthenticatedExecutionsRouteImport.update({
@@ -68,6 +76,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDocumentsRoute = ApiDocumentsRouteImport.update({
+  id: '/api/documents',
+  path: '/api/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGatewayHealthRoute = ApiGatewayHealthRouteImport.update({
   id: '/api/gateway-health',
   path: '/api/gateway-health',
@@ -89,6 +102,11 @@ const AuthenticatedChatThreadIdRoute =
     path: '/$threadId',
     getParentRoute: () => AuthenticatedChatRoute,
   } as any)
+const ApiDocumentsExtractRoute = ApiDocumentsExtractRouteImport.update({
+  id: '/extract',
+  path: '/extract',
+  getParentRoute: () => ApiDocumentsRoute,
+} as any)
 const OauthGithubReturnRoute = OauthGithubReturnRouteImport.update({
   id: '/oauth/github/return',
   path: '/oauth/github/return',
@@ -99,28 +117,34 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof AuthenticatedChatRouteWithChildren
+  '/documents': typeof AuthenticatedDocumentsRoute
   '/executions': typeof AuthenticatedExecutionsRoute
   '/frappe': typeof AuthenticatedFrappeRoute
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/documents': typeof ApiDocumentsRouteWithChildren
   '/api/gateway-health': typeof ApiGatewayHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
+  '/api/documents/extract': typeof ApiDocumentsExtractRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/chat/': typeof AuthenticatedChatIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/documents': typeof AuthenticatedDocumentsRoute
   '/executions': typeof AuthenticatedExecutionsRoute
   '/frappe': typeof AuthenticatedFrappeRoute
   '/github': typeof AuthenticatedGithubRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/documents': typeof ApiDocumentsRouteWithChildren
   '/api/gateway-health': typeof ApiGatewayHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
+  '/api/documents/extract': typeof ApiDocumentsExtractRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/chat': typeof AuthenticatedChatIndexRoute
 }
@@ -130,14 +154,17 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/chat': typeof AuthenticatedChatRouteWithChildren
+  '/_authenticated/documents': typeof AuthenticatedDocumentsRoute
   '/_authenticated/executions': typeof AuthenticatedExecutionsRoute
   '/_authenticated/frappe': typeof AuthenticatedFrappeRoute
   '/_authenticated/github': typeof AuthenticatedGithubRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/documents': typeof ApiDocumentsRouteWithChildren
   '/api/gateway-health': typeof ApiGatewayHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/_authenticated/chat/$threadId': typeof AuthenticatedChatThreadIdRoute
+  '/api/documents/extract': typeof ApiDocumentsExtractRoute
   '/oauth/github/return': typeof OauthGithubReturnRoute
   '/_authenticated/chat/': typeof AuthenticatedChatIndexRoute
 }
@@ -147,28 +174,34 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/documents'
     | '/executions'
     | '/frappe'
     | '/github'
     | '/settings'
     | '/api/chat'
+    | '/api/documents'
     | '/api/gateway-health'
     | '/api/mcp'
     | '/chat/$threadId'
+    | '/api/documents/extract'
     | '/oauth/github/return'
     | '/chat/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/documents'
     | '/executions'
     | '/frappe'
     | '/github'
     | '/settings'
     | '/api/chat'
+    | '/api/documents'
     | '/api/gateway-health'
     | '/api/mcp'
     | '/chat/$threadId'
+    | '/api/documents/extract'
     | '/oauth/github/return'
     | '/chat'
   id:
@@ -177,14 +210,17 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/chat'
+    | '/_authenticated/documents'
     | '/_authenticated/executions'
     | '/_authenticated/frappe'
     | '/_authenticated/github'
     | '/_authenticated/settings'
     | '/api/chat'
+    | '/api/documents'
     | '/api/gateway-health'
     | '/api/mcp'
     | '/_authenticated/chat/$threadId'
+    | '/api/documents/extract'
     | '/oauth/github/return'
     | '/_authenticated/chat/'
   fileRoutesById: FileRoutesById
@@ -194,6 +230,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiDocumentsRoute: typeof ApiDocumentsRouteWithChildren
   ApiGatewayHealthRoute: typeof ApiGatewayHealthRoute
   ApiMcpRoute: typeof ApiMcpRoute
   OauthGithubReturnRoute: typeof OauthGithubReturnRoute
@@ -227,6 +264,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/documents': {
+      id: '/_authenticated/documents'
+      path: '/documents'
+      fullPath: '/documents'
+      preLoaderRoute: typeof AuthenticatedDocumentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/executions': {
@@ -264,6 +308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/documents': {
+      id: '/api/documents'
+      path: '/api/documents'
+      fullPath: '/api/documents'
+      preLoaderRoute: typeof ApiDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gateway-health': {
       id: '/api/gateway-health'
       path: '/api/gateway-health'
@@ -292,6 +343,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatThreadIdRouteImport
       parentRoute: typeof AuthenticatedChatRoute
     }
+    '/api/documents/extract': {
+      id: '/api/documents/extract'
+      path: '/extract'
+      fullPath: '/api/documents/extract'
+      preLoaderRoute: typeof ApiDocumentsExtractRouteImport
+      parentRoute: typeof ApiDocumentsRoute
+    }
     '/oauth/github/return': {
       id: '/oauth/github/return'
       path: '/oauth/github/return'
@@ -317,6 +375,7 @@ const AuthenticatedChatRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedChatRoute: typeof AuthenticatedChatRouteWithChildren
+  AuthenticatedDocumentsRoute: typeof AuthenticatedDocumentsRoute
   AuthenticatedExecutionsRoute: typeof AuthenticatedExecutionsRoute
   AuthenticatedFrappeRoute: typeof AuthenticatedFrappeRoute
   AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
@@ -325,6 +384,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedChatRoute: AuthenticatedChatRouteWithChildren,
+  AuthenticatedDocumentsRoute: AuthenticatedDocumentsRoute,
   AuthenticatedExecutionsRoute: AuthenticatedExecutionsRoute,
   AuthenticatedFrappeRoute: AuthenticatedFrappeRoute,
   AuthenticatedGithubRoute: AuthenticatedGithubRoute,
@@ -334,11 +394,24 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ApiDocumentsRouteChildren {
+  ApiDocumentsExtractRoute: typeof ApiDocumentsExtractRoute
+}
+
+const ApiDocumentsRouteChildren: ApiDocumentsRouteChildren = {
+  ApiDocumentsExtractRoute: ApiDocumentsExtractRoute,
+}
+
+const ApiDocumentsRouteWithChildren = ApiDocumentsRoute._addFileChildren(
+  ApiDocumentsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiDocumentsRoute: ApiDocumentsRouteWithChildren,
   ApiGatewayHealthRoute: ApiGatewayHealthRoute,
   ApiMcpRoute: ApiMcpRoute,
   OauthGithubReturnRoute: OauthGithubReturnRoute,

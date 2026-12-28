@@ -1,5 +1,5 @@
 // src/routes/_authenticated/chat.$threadId.tsx
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
 import {
@@ -48,6 +48,8 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { AzLogo } from "@/components/AzLogo";
 import { AgentSwitcher } from "@/components/AgentSwitcher";
 import { parseAgents } from "@/lib/agents";
+import { Button } from "@/components/ui/button";
+import { FileText } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/chat/$threadId")({
   head: () => ({
@@ -252,6 +254,21 @@ function ChatWindow({ threadId, initial }: { threadId: string; initial: UIMessag
                     </button>
                   ))}
                 </div>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="mt-1 h-auto w-full max-w-2xl justify-between gap-3 border-border bg-card/40 px-4 py-3 text-start whitespace-normal backdrop-blur-sm hover:border-primary/40 hover:bg-card/60"
+                >
+                  <Link to="/documents">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <FileText className="size-4 text-brand-text" aria-hidden />
+                      أدوات المستندات
+                    </span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      لخّص، ترجم، واستخرج المهام من PDF وWord
+                    </span>
+                  </Link>
+                </Button>
               </div>
             </ConversationEmptyState>
           ) : (
