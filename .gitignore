@@ -33,6 +33,7 @@ dist-ssr
 
 # Local runtime configuration
 .env.*
+!.env
 !.env.example
 !.env.*.example
 *.pem
