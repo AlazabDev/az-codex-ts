@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Activity, Archive, ArchiveRestore, LogOut, Pencil, Pin, PinOff, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Activity, Archive, ArchiveRestore, FileText, LogOut, Pencil, Pin, PinOff, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createThread, threadsQuery, type Thread } from "@/lib/threads";
@@ -166,6 +166,9 @@ function ChatLayout() {
           ))}
         </nav>
         <div className="border-t border-sidebar-border p-3">
+          <Button asChild variant="ghost" className="w-full justify-start gap-2">
+            <Link to="/documents"><FileText className="size-4" /> أدوات المستندات</Link>
+          </Button>
           <Button asChild variant="ghost" className="w-full justify-start gap-2">
             <Link to="/executions"><Activity className="size-4" /> تنفيذات الوكلاء</Link>
           </Button>

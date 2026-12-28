@@ -33,6 +33,15 @@ if (!process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
   if (serviceRoleKey) process.env["SUPABASE_SERVICE_ROLE_KEY"] = serviceRoleKey;
 }
 
+// Server-only AI credentials read from `.env*` during local development. They
+// are assigned to the Node process, never injected into the browser bundle.
+for (const key of ["DEEPSEEK_API_KEY", "AI_GATEWAY_API_KEY", "VERCEL_OIDC_TOKEN"] as const) {
+  if (!process.env[key]) {
+    const value = resolvedEnv[key]?.trim();
+    if (value) process.env[key] = value;
+  }
+}
+
 const SUPABASE_ENV_MODULE = "/src/integrations/supabase/env.ts";
 
 const supabasePublicEnvPlugin: Plugin = {
