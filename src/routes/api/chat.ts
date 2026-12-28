@@ -175,7 +175,7 @@ export const Route = createFileRoute("/api/chat")({
               user_id: userId,
               sdk_id: m.id,
               role: m.role,
-              parts: JSON.parse(JSON.stringify(m.parts)) as Json,
+              parts: JSON.parse(JSON.stringify(m.parts)) as NonNullable<Json>,
             }));
             const { error } = await supabase
               .from("messages")

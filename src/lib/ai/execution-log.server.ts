@@ -10,7 +10,7 @@ function describeError(error: unknown): string {
 
 export async function recordExecutionEvent(
   client: Supabase,
-  input: { ownerId: string; runId: string; eventType: string; payload: Json },
+  input: { ownerId: string; runId: string; eventType: string; payload: NonNullable<Json> },
 ): Promise<void> {
   try {
     const { error } = await client.from("az_execution_events").insert({
