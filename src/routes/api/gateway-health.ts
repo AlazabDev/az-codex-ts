@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { getSupabaseEnv } from "@/integrations/supabase/env";
 import { isGatewayUrlAllowed, normalizeGatewayUrl } from "@/lib/gateway-health";
 import { gatewayAllowedOrigins, probeGateway } from "@/lib/gateway-health.server";
 
@@ -21,8 +22,7 @@ export const Route = createFileRoute("/api/gateway-health")({
           .trim();
         if (!token) return json(401, { error: "يجب تسجيل الدخول لفحص البوابة." });
 
-        const supabaseUrl = process.env["SUPABASE_URL"];
-        const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+        const { url: supabaseUrl, publishableKey: supabaseKey } = getSupabaseEnv();
         if (!supabaseUrl || !supabaseKey) return json(500, { error: "إعدادات الخادم غير مكتملة." });
 
         const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
