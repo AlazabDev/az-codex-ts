@@ -13,12 +13,12 @@ import { listExecutionsSchema } from "@/lib/backend-contract";
 
 describe("execution page helpers", () => {
   it("labels known execution statuses and falls back for unknown values", () => {
-    expect(executionStatusLabel("succeeded")).toBe("نجحت");
+    expect(executionStatusLabel("completed")).toBe("نجحت");
     expect(executionStatusLabel("failed")).toBe("فشلت");
     expect(executionStatusLabel("running")).toBe("قيد التشغيل");
     expect(executionStatusLabel("cancelled")).toBe("أُلغيت");
     expect(executionStatusLabel("queued")).toBe("queued");
-    expect(executionStatusDot("succeeded")).toBe("bg-primary");
+    expect(executionStatusDot("completed")).toBe("bg-primary");
     expect(executionStatusDot("unknown")).toBe("bg-muted-foreground");
     expect(executionEventLabel("run_failed")).toBe("فشل التشغيل");
     expect(executionEventLabel("custom_event")).toBe("custom_event");

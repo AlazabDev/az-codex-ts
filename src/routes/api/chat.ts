@@ -205,7 +205,7 @@ export const Route = createFileRoute("/api/chat")({
               await finishExecutionRun(supabase, {
                 ownerId: userId,
                 runId,
-                status: "succeeded",
+                status: "completed",
                 toolCalls: collectNewToolCalls(messages, all),
               });
             }

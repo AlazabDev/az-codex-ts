@@ -179,7 +179,7 @@ describe("chat provider routing", () => {
     );
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ title: "مرحبا" }));
     expect(mocks.runUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "succeeded", error_message: null }),
+      expect.objectContaining({ status: "completed", error_message: null }),
     );
     expect(mocks.eventInsert).toHaveBeenCalledWith(
       expect.objectContaining({ event_type: "run_finished" }),

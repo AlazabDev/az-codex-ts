@@ -55,7 +55,7 @@ describe("execution tracking helpers", () => {
       {
         toolCallId: "t2",
         toolName: "github_read",
-        status: "succeeded",
+        status: "completed",
         input: { owner: "x" },
         result: { files: ["a"] },
       },
