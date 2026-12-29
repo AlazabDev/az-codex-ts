@@ -7,11 +7,7 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-// Reuse the web workspace's existing client dependency for a real wire-level test.
-import {
-  io,
-  type Socket,
-} from '../../web/node_modules/socket.io-client/build/cjs/index.js';
+import { io, type Socket } from 'socket.io-client';
 import { createTestDatabase } from '../database/database.testing';
 import { ApiKeyGuard } from '../auth/api-key.guard';
 import { AuthService } from '../auth/auth.service';
