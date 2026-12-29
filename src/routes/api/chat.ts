@@ -47,6 +47,19 @@ function chatErrorMessage(err: unknown) {
   return "تعذر إكمال الرد.";
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isConversationMessage(value: unknown): value is UIMessage {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value["id"] === "string" &&
+    (value["role"] === "user" || value["role"] === "assistant") &&
+    Array.isArray(value["parts"])
+  );
+}
+
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
@@ -71,17 +84,27 @@ export const Route = createFileRoute("/api/chat")({
         const settings = parseAgentSettings(userData.user.user_metadata["agent_settings"]);
         if (!settings.enabled) return json(403, "اتصال الوكيل متوقف؛ فعّله من الإعدادات.");
 
-        const body = (await request.json()) as {
-          messages?: UIMessage[];
-          threadId?: string;
-          agentId?: string;
-        };
-        const messages = body.messages;
-        const threadId = body.threadId;
-        if (!Array.isArray(messages) || !threadId) return json(400, "طلب غير صالح");
+        let body: unknown;
+        try {
+          body = await request.json();
+        } catch {
+          return json(400, "طلب غير صالح");
+        }
+        if (!isRecord(body)) return json(400, "طلب غير صالح");
+        const messages = body["messages"];
+        const threadId = body["threadId"];
+        if (
+          !Array.isArray(messages) ||
+          !messages.every(isConversationMessage) ||
+          typeof threadId !== "string" ||
+          !threadId
+        ) {
+          return json(400, "طلب غير صالح");
+        }
+        const agentId = typeof body["agentId"] === "string" ? body["agentId"] : undefined;
         const agent = resolveAgent(
           parseAgents(userData.user.user_metadata["agents"]),
-          body.agentId,
+          agentId,
         );
 
         const { data: thread } = await supabase

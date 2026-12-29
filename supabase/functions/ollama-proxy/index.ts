@@ -1,13 +1,17 @@
 // Ollama proxy: secrets are read only inside Supabase Edge Runtime.
 // Deploy to the same project configured by AZ-Codex SUPABASE_URL.
+import { isPrivilegedProxyRequest } from "./security.ts";
+
 const OLLAMA_ORIGIN = "https://ollama.alazab.com";
 const ALLOWED = new Set(["/api/tags", "/api/show", "/v1/chat/completions"]);
 const cors = { "Cache-Control": "no-store" };
 Deno.serve(async (request) => {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  // JWT verification is enforced by Supabase gateway (verify_jwt=true).
   const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return new Response("Unauthorized", { status: 401 });
+  // Supabase verifies this JWT before the handler (verify_jwt=true). Only the
+  // server-side AZ Codex caller may proxy model requests; browser sessions may not.
+  if (!isPrivilegedProxyRequest(authorization, request.headers.get("apikey")))
+    return new Response("Unauthorized", { status: 401 });
   const username = Deno.env.get("OLLAMA_AUTH_USER");
   const password = Deno.env.get("OLLAMA_AUTH_PASS");
   if (!username || !password) return new Response("Ollama credentials missing", { status: 503 });

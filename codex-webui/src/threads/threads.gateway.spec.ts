@@ -123,13 +123,26 @@ describe('ThreadsGateway', () => {
     });
   }
 
-  it('should join room on subscribe', () => {
-    const client = { id: 'c1', join: vi.fn() };
-    const result = gateway.handleSubscribe(client as never, {
-      threadId: 't1',
+  it('keeps thread subscriptions closed until asynchronous authentication completes', async () => {
+    mockAuthService.authenticateToken.mockResolvedValue({
+      ok: true,
+      authType: 'apiKey',
     });
+    const client = {
+      id: 'c1',
+      handshake: { auth: { token: 'test-api-key' }, headers: {} },
+      join: vi.fn(),
+      emit: vi.fn(),
+      disconnect: vi.fn(),
+    };
+
+    const connection = gateway.handleConnection(client as never);
+    expect(gateway.handleSubscribe(client as never, { threadId: 't1' })).toEqual({ ok: false });
+    expect(client.join).not.toHaveBeenCalledWith('thread:t1');
+
+    await connection;
+    expect(gateway.handleSubscribe(client as never, { threadId: 't1' })).toEqual({ ok: true });
     expect(client.join).toHaveBeenCalledWith('thread:t1');
-    expect(result).toEqual({ ok: true });
   });
 
   it('forwards network-only context and structured additional permissions intact', () => {
@@ -210,7 +223,7 @@ describe('ThreadsGateway', () => {
     });
   });
 
-  it('should broadcast non-thread notifications', () => {
+  it('broadcasts non-thread notifications only to authenticated sockets', () => {
     const notification = {
       method: 'error',
       params: { message: 'something broke' },
@@ -218,7 +231,7 @@ describe('ThreadsGateway', () => {
 
     listeners['notification'](notification);
 
-    expect(mockServer.to).not.toHaveBeenCalled();
+    expect(mockServer.to).toHaveBeenCalledWith('webui:authenticated');
     expect(mockServer.emit).toHaveBeenCalledWith(
       'codex.notification',
       notification,
@@ -369,8 +382,20 @@ describe('ThreadsGateway', () => {
     expect(client.disconnect).not.toHaveBeenCalled();
   });
 
-  it('should forward server response through pending approval service', () => {
-    gateway.handleServerResponse({ id: 'socket-1' } as never, {
+  it('forwards server responses from an authenticated socket', async () => {
+    mockAuthService.authenticateToken.mockResolvedValue({
+      ok: true,
+      authType: 'apiKey',
+    });
+    const client = {
+      id: 'socket-1',
+      handshake: { auth: { token: 'test-api-key' }, headers: {} },
+      join: vi.fn(),
+      emit: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    await gateway.handleConnection(client as never);
+    gateway.handleServerResponse(client as never, {
       id: 42,
       instanceId: 'exact-proposal',
       result: { approved: true },

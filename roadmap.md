@@ -1,5 +1,6 @@
 # Current review
-- [ ] Audit chat and workspace execution boundaries and repair confirmed issues.
+- [ ] Finish selected security items after confirming attachment access duration, upload types, Frappe users, and catalog path scope.
+- [ ] Enable leaked-password protection for Supabase Auth manually, then rerun the security scan.
 - [ ] Expand multi-agent settings with Foundry targets and per-agent connection checks.
 - [ ] Run regression tests and verify available public flows; report live-service blockers.
 

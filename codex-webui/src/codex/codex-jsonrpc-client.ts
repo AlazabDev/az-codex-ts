@@ -25,12 +25,25 @@ const AUDIT_CREDENTIAL_KEYS = new Set([
   'authorization',
 ]);
 
+/** Free-form content can contain conversation text or personal information. */
+const AUDIT_PRIVATE_TEXT_KEYS = new Set([
+  'content',
+  'input',
+  'instructions',
+  'message',
+  'output',
+  'prompt',
+  'text',
+]);
+
 /**
  * Redacts credentials recursively in both directions without changing the wire
  * payload. Boolean flags such as account/read's refreshToken are not secrets.
  */
 const auditLogReplacer = (key: string, value: unknown): unknown => {
   if (key === 'steer' || key === 'detailedExplanation') return '[REDACTED]';
+  if (AUDIT_PRIVATE_TEXT_KEYS.has(key.replaceAll('_', '').toLowerCase()))
+    return '[REDACTED]';
   if (
     typeof value === 'string' &&
     AUDIT_CREDENTIAL_KEYS.has(key.replaceAll('_', '').toLowerCase())
