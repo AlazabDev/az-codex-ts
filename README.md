@@ -1,14 +1,14 @@
-# Chat Pro
+# Codex Chat Az-Codex
 
 مرحبا اريد انشاء تطبيق دردشه احترافي
 
-This project was built with [Lovable](https://lovable.dev).
+This project was built with [AlazabDev](https://alazab.dev).
 
-**Live app**: https://az-codex.lovable.app
+**Live app**: https://codex.alazab.com
 
-## Build with Lovable
+## Build with Alazab
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ead7c2cd-d1aa-4102-9077-48a8f8ee31ef).
+Continue developing this project in the [Alazab editor](https://github.com/AlazabDev/az-codex-ts/edit/main/).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
