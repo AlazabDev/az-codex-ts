@@ -95,6 +95,27 @@ describe('CodexJsonRpcClient', () => {
     expect(line).toContain('[REDACTED]');
   });
 
+  it('redacts free-form conversation text from audit entries without mutating messages', () => {
+    const message = {
+      method: 'turn/start',
+      params: {
+        input: [{ type: 'text', text: 'private@example.com please help' }],
+      },
+    };
+
+    const line = serializeCodexAuditEntry('out', message);
+
+    expect(line).not.toContain('private@example.com');
+    expect(JSON.parse(line)).toMatchObject({
+      msg: {
+        params: {
+          input: '[REDACTED]',
+        },
+      },
+    });
+    expect(message.params.input[0].text).toBe('private@example.com please help');
+  });
+
   it('should emit serverRequest events', async () => {
     client.serverRequests.setHandler(() => true);
     const received = new Promise((resolve) =>

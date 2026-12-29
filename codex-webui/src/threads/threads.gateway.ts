@@ -7,6 +7,7 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayDisconnect,
   OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
@@ -54,10 +55,11 @@ export type CodexSocketLifecycleEvent =
 
 @WebSocketGateway({ namespace: '/ws', cors: { origin: '*' } })
 export class ThreadsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnModuleDestroy
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
 {
   private readonly logger = new Logger(ThreadsGateway.name);
   private readonly changes = new Subscription();
+  private readonly authenticatedSocketIds = new Set<string>();
 
   @WebSocketServer()
   server!: Server;
@@ -162,12 +164,14 @@ export class ThreadsGateway
     const token = this.extractSocketToken(client);
 
     if (!(await this.authService.authenticateToken(token, client.id)).ok) {
+      this.authenticatedSocketIds.delete(client.id);
       this.logger.warn(`Rejected unauthenticated socket: ${client.id}`);
       client.disconnect(true);
       return;
     }
 
     if (client.disconnected) return;
+    this.authenticatedSocketIds.add(client.id);
     await client.join(AUTHENTICATED_ROOM);
     // A reconnect may have missed every lifecycle event. These initial signals
     // request current baselines without replaying events or restoring transcripts.
@@ -179,6 +183,10 @@ export class ThreadsGateway
     this.logger.debug(`Client connected: ${client.id}`);
   }
 
+  handleDisconnect(client: Socket): void {
+    this.authenticatedSocketIds.delete(client.id);
+  }
+
   /**
    * Client subscribes to a thread's real-time events.
    * Uses socket.io rooms keyed by threadId.
@@ -188,6 +196,7 @@ export class ThreadsGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { threadId?: unknown } | null | undefined,
   ): { ok: boolean } {
+    if (!this.authenticatedSocketIds.has(client.id)) return { ok: false };
     const threadId = this.parseThreadId(data);
     const room = `thread:${threadId}`;
     void client.join(room);
@@ -224,8 +233,8 @@ export class ThreadsGateway
         .to(`thread:${threadId}`)
         .emit('codex.notification', projected);
     } else {
-      // Broadcast non-thread-scoped notifications to all connected clients
-      this.server.emit('codex.notification', projected);
+      // Keep notifications in the authenticated namespace room as well.
+      this.server.to(AUTHENTICATED_ROOM).emit('codex.notification', projected);
     }
   }
 
@@ -304,6 +313,9 @@ export class ThreadsGateway
     @MessageBody()
     data: { id: number | string; instanceId: string; result: unknown },
   ): PendingServerRequestDto {
+    if (!this.authenticatedSocketIds.has(client.id)) {
+      throw new WsException('Authentication required');
+    }
     return this.pendingApprovals.respondToRequest(
       String(data.id),
       data.instanceId,
@@ -314,7 +326,7 @@ export class ThreadsGateway
 
   /** Emits WebUI lifecycle events that are not app-server notifications. */
   emitLifecycle(event: CodexSocketLifecycleEvent): void {
-    this.server.emit('codex.lifecycle', event);
+    this.server.to(AUTHENTICATED_ROOM).emit('codex.lifecycle', event);
   }
 
   /** Validates thread room payloads from untrusted socket clients. */

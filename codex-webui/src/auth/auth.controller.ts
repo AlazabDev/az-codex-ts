@@ -66,10 +66,16 @@ export class AuthController {
     return this.authService.signJwt();
   }
 
-  /** Stateless logout; the browser clears the stored JWT. */
+  /** Revokes the current JWT so copied sessions stop working immediately. */
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Logout the current WebUI session' })
   @ApiNoContentResponse()
-  logout(): void {}
+  async logout(@Req() request: FastifyRequest): Promise<void> {
+    const header = request.headers.authorization;
+    const value = Array.isArray(header) ? header[0] : header;
+    const match = /^Bearer\s+([^\s]+)$/i.exec(value ?? '');
+    const token = match?.[1];
+    if (token) await this.authService.revokeJwt(token);
+  }
 }
