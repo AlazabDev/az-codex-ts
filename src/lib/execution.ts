@@ -3,7 +3,7 @@ import type { UIMessage } from "ai";
 export type ExecutionToolCall = {
   toolCallId: string;
   toolName: string;
-  status: "succeeded" | "failed";
+  status: "completed" | "failed";
   input: unknown;
   result: unknown;
 };
@@ -68,7 +68,7 @@ export function collectNewToolCalls(
       const toolName = toolNameOf(part);
       const base = { toolCallId: part.toolCallId, toolName, input: part.input ?? {} };
       if (part.state === "output-available") {
-        calls.push({ ...base, status: "succeeded", result: part.output ?? null });
+        calls.push({ ...base, status: "completed", result: part.output ?? null });
       } else if (part.state === "output-error") {
         calls.push({
           ...base,

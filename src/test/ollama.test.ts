@@ -10,8 +10,10 @@ import {
 import type { UIMessage } from "ai";
 
 beforeEach(() => {
-  vi.stubEnv("SUPABASE_URL", "https://test.supabase.co");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+  vi.stubEnv("OLLAMA_BASE_URL", "http://localhost:11434");
+  vi.stubEnv("OLLAMA_AUTH_USER", "");
+  vi.stubEnv("OLLAMA_AUTH_PASS", "");
+  vi.stubEnv("OLLAMA_API_KEY", "");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -43,22 +45,42 @@ describe("Ollama model configuration", () => {
     },
   );
 
-  it("uses the server-side Supabase proxy", () => {
+  it("uses the configured server URL and Basic credentials", () => {
+    vi.stubEnv("OLLAMA_BASE_URL", "https://gateway.example/v1/");
+    vi.stubEnv("OLLAMA_AUTH_USER", "azureuser");
+    vi.stubEnv("OLLAMA_AUTH_PASS", "secret");
+    vi.stubEnv("OLLAMA_API_KEY", "ignored-key");
     expect(ollamaConfig()).toEqual({
-      baseURL: "https://test.supabase.co/functions/v1/ollama-proxy",
-      headers: { Authorization: "Bearer test-service-key", apikey: "test-service-key" },
-      authMode: "supabase-edge",
+      baseURL: "https://gateway.example",
+      headers: {
+        Authorization: `Basic ${Buffer.from("azureuser:secret").toString("base64")}`,
+      },
+      authMode: "basic",
     });
   });
-  it("rejects missing server credentials", () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
-    vi.stubEnv("SUPABASE_SECRET_KEY", "");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY_2", "");
-    expect(() => ollamaConfig()).toThrow();
+  it("falls back to a Bearer key when Basic credentials are absent", () => {
+    vi.stubEnv("OLLAMA_API_KEY", "private-key");
+    expect(ollamaConfig()).toEqual({
+      baseURL: "http://localhost:11434",
+      headers: { Authorization: "Bearer private-key" },
+      authMode: "bearer",
+    });
   });
-  it("rejects non-HTTPS project URLs", () => {
-    vi.stubEnv("SUPABASE_URL", "http://localhost:54321");
-    expect(() => ollamaConfig()).toThrow();
+  it("rejects a partial Basic pair instead of silently falling back", () => {
+    vi.stubEnv("OLLAMA_AUTH_USER", "azureuser");
+    vi.stubEnv("OLLAMA_API_KEY", "private-key");
+    expect(() => ollamaConfig()).toThrow(/OLLAMA_AUTH_USER/);
+  });
+  it("rejects URL credentials, query strings and non-root paths", () => {
+    for (const value of [
+      "https://user:pass@gateway.example",
+      "https://gateway.example?x=1",
+      "https://gateway.example/api/chat",
+      "ftp://gateway.example",
+    ]) {
+      vi.stubEnv("OLLAMA_BASE_URL", value);
+      expect(() => ollamaConfig()).toThrow(/OLLAMA_BASE_URL/);
+    }
   });
 });
 
@@ -82,10 +104,11 @@ describe("Ollama discovery and capabilities", () => {
       { id: "ollama/qwen:8b", label: "qwen:8b" },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://test.supabase.co/functions/v1/ollama-proxy",
+      "http://localhost:11434/api/tags",
       expect.objectContaining({
+        method: "GET",
         redirect: "error",
-        headers: expect.objectContaining({ Authorization: "Bearer test-service-key" }),
+        headers: expect.objectContaining({ Authorization: "Bearer private-key" }),
       }),
     );
   });
@@ -100,7 +123,13 @@ describe("Ollama discovery and capabilities", () => {
       vision: true,
       thinking: false,
     });
-    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ path: "/api/show", body: { model: "qwen:8b" } });
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://localhost:11434/api/show");
+    expect(fetchMock.mock.calls[0]![1]).toEqual(
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ model: "qwen:8b" }),
+      }),
+    );
   });
 
   it("falls back to text-only on older servers and rejects embedding-only models", async () => {

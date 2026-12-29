@@ -83,6 +83,9 @@ beforeEach(() => {
   vi.stubEnv("LOVABLE_API_KEY", "");
   vi.stubEnv("DEEPSEEK_API_KEY", "");
   vi.stubEnv("OLLAMA_BASE_URL", "http://localhost:11434");
+  vi.stubEnv("OLLAMA_AUTH_USER", "");
+  vi.stubEnv("OLLAMA_AUTH_PASS", "");
+  vi.stubEnv("OLLAMA_API_KEY", "");
   mocks.foundry.mockReturnValue(false);
   mocks.user.mockResolvedValue({
     data: {
@@ -191,7 +194,7 @@ describe("chat provider routing", () => {
     );
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ title: "مرحبا" }));
     expect(mocks.runUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "succeeded", error_message: null }),
+      expect.objectContaining({ status: "completed", error_message: null }),
     );
     expect(mocks.eventInsert).toHaveBeenCalledWith(
       expect.objectContaining({ event_type: "run_finished" }),

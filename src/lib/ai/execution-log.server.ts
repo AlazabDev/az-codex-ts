@@ -33,7 +33,7 @@ export async function logToolCall(
   const inputSummary = summarizeResult(input.call.input ?? {}, 1000);
   const payload: Json = {
     toolCallId: input.call.toolCallId,
-    ok: input.call.status === "succeeded",
+    ok: input.call.status === "completed",
     preview: summary.preview,
     truncated: summary.truncated,
     inputPreview: inputSummary.preview,
@@ -101,7 +101,7 @@ export async function finishExecutionRun(
   input: {
     ownerId: string;
     runId: string;
-    status: "succeeded" | "failed" | "cancelled";
+    status: "completed" | "failed" | "cancelled";
     errorMessage?: string;
     toolCalls?: ExecutionToolCall[];
   },
@@ -130,7 +130,7 @@ export async function finishExecutionRun(
   await recordExecutionEvent(client, {
     ownerId: input.ownerId,
     runId: input.runId,
-    eventType: input.status === "succeeded" ? "run_finished" : "run_failed",
+    eventType: input.status === "completed" ? "run_finished" : "run_failed",
     payload: {
       status: input.status,
       error: errorMessage,
@@ -162,14 +162,14 @@ export async function logMcpToolCall(
   const call: ExecutionToolCall = {
     toolCallId: crypto.randomUUID(),
     toolName: input.toolName,
-    status: input.ok ? "succeeded" : "failed",
+    status: input.ok ? "completed" : "failed",
     input: input.args ?? {},
     result: input.ok ? (input.result ?? null) : { error: input.error ?? "Tool execution failed" },
   };
   await finishExecutionRun(client, {
     ownerId: input.ownerId,
     runId,
-    status: input.ok ? "succeeded" : "failed",
+    status: input.ok ? "completed" : "failed",
     ...(input.ok ? {} : { errorMessage: input.error ?? "Tool execution failed" }),
     toolCalls: [call],
   });

@@ -1,6 +1,6 @@
 import type { Json } from "@/integrations/supabase/types";
 
-export type ExecutionStatus = "running" | "succeeded" | "failed" | "cancelled";
+export type ExecutionStatus = "running" | "completed" | "failed" | "cancelled";
 
 export type ExecutionRun = {
   id: string;
@@ -20,7 +20,7 @@ export type ExecutionRun = {
 
 export type ExecutionSummary = {
   total: number;
-  succeeded: number;
+  completed: number;
   failed: number;
   running: number;
   toolCalls: number;
@@ -57,21 +57,21 @@ export type ExecutionRunDetail = {
 
 const STATUS_LABELS: Record<ExecutionStatus, string> = {
   running: "قيد التشغيل",
-  succeeded: "نجحت",
+  completed: "نجحت",
   failed: "فشلت",
   cancelled: "أُلغيت",
 };
 
 const STATUS_TEXT: Record<ExecutionStatus, string> = {
   running: "text-chart-2",
-  succeeded: "text-brand-text",
+  completed: "text-brand-text",
   failed: "text-destructive",
   cancelled: "text-muted-foreground",
 };
 
 const STATUS_DOT: Record<ExecutionStatus, string> = {
   running: "bg-chart-2",
-  succeeded: "bg-primary",
+  completed: "bg-primary",
   failed: "bg-destructive",
   cancelled: "bg-muted-foreground",
 };

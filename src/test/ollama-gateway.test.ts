@@ -8,11 +8,8 @@ import {
 } from "@/lib/ai/ollama.server";
 
 beforeEach(() => {
-  vi.stubEnv("SUPABASE_URL", "https://test.supabase.co");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
-
-  vi.stubEnv("OLLAMA_AUTH_USER", "");
-  vi.stubEnv("OLLAMA_AUTH_PASS", "");
+  vi.stubEnv("OLLAMA_AUTH_USER", "azureuser");
+  vi.stubEnv("OLLAMA_AUTH_PASS", "secret");
   vi.stubEnv("OLLAMA_API_KEY", "");
   vi.stubEnv("OLLAMA_BASE_URL", "https://gateway.example");
   vi.stubEnv("OLLAMA_TEST_TIMEOUT_SECONDS", "300");
@@ -46,16 +43,18 @@ describe("deployment authentication", () => {
     vi.stubGlobal("fetch", fetchMock);
     await listOllamaModels();
     expect((await checkOllamaModel("ollama/gpt-oss:20b")).ok).toBe(true);
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(Array(3).fill("https://test.supabase.co/functions/v1/ollama-proxy"));
-    expect(fetchMock.mock.calls.map(([, options]) => JSON.parse(options.body).path)).toEqual(["/api/tags", "/api/show", "/v1/chat/completions"]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "https://gateway.example/api/tags",
+      "https://gateway.example/api/show",
+      "https://gateway.example/v1/chat/completions",
+    ]);
+    const expectedAuth = `Basic ${Buffer.from("azureuser:secret").toString("base64")}`;
     for (const [, options] of fetchMock.mock.calls) {
-      expect(new Headers(options.headers).get("Authorization")).toBe("Bearer test-service-key");
+      expect(new Headers(options.headers).get("Authorization")).toBe(expectedAuth);
     }
   });
-  it("rejects missing service credentials", () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
-    vi.stubEnv("SUPABASE_SECRET_KEY", "");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY_2", "");
+  it("rejects a partial Basic credential pair", () => {
+    vi.stubEnv("OLLAMA_AUTH_PASS", "");
     expect(() => ollamaConfig()).toThrow();
   });
 });
@@ -134,7 +133,7 @@ describe("generation diagnostics", () => {
     vi.stubGlobal("fetch", fetchMock);
     const result = await checkOllamaModel("ollama/deepseek-r1:14b");
     expect(result).toMatchObject({ ok: true, capabilities: { thinking: true, vision: true } });
-    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).body).not.toHaveProperty("reasoning_effort");
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).not.toHaveProperty("reasoning_effort");
   });
 
   it("distinguishes empty answers and timeout/cancellation", async () => {
@@ -157,7 +156,13 @@ describe("generation diagnostics", () => {
     });
   });
 
-  it("uses the configured fixed diagnostic deadline", () => {
+  it("reads the diagnostic deadline with safe bounds", () => {
+    expect(ollamaTestTimeoutMs()).toBe(300_000);
+    vi.stubEnv("OLLAMA_TEST_TIMEOUT_SECONDS", "90");
+    expect(ollamaTestTimeoutMs()).toBe(90_000);
+    vi.stubEnv("OLLAMA_TEST_TIMEOUT_SECONDS", "5");
+    expect(ollamaTestTimeoutMs()).toBe(300_000);
+    vi.stubEnv("OLLAMA_TEST_TIMEOUT_SECONDS", "not-a-number");
     expect(ollamaTestTimeoutMs()).toBe(300_000);
   });
 });

@@ -46,7 +46,7 @@ const PAGE_SIZE = 15;
 const STATUS_FILTERS: { value: ExecutionStatus | "all"; label: string }[] = [
   { value: "all", label: "الكل" },
   { value: "running", label: "قيد التشغيل" },
-  { value: "succeeded", label: "نجحت" },
+  { value: "completed", label: "نجحت" },
   { value: "failed", label: "فشلت" },
   { value: "cancelled", label: "أُلغيت" },
 ];
@@ -257,7 +257,7 @@ function SummaryStrip({
 }) {
   const figures: { label: string; value: number | undefined; tone?: string }[] = [
     { label: "إجمالي التنفيذات", value: summary?.total },
-    { label: "ناجحة", value: summary?.succeeded, tone: "text-brand-text" },
+    { label: "ناجحة", value: summary?.completed, tone: "text-brand-text" },
     { label: "فاشلة", value: summary?.failed, tone: "text-destructive" },
     { label: "قيد التشغيل", value: summary?.running, tone: "text-chart-2" },
     { label: "نداءات الأدوات", value: summary?.toolCalls },
@@ -285,7 +285,7 @@ function SummaryStrip({
 }
 
 function StatusIcon({ status }: { status: string }) {
-  if (status === "succeeded") return <CheckCircle2 className="size-4" aria-hidden />;
+  if (status === "completed") return <CheckCircle2 className="size-4" aria-hidden />;
   if (status === "failed") return <CircleAlert className="size-4" aria-hidden />;
   if (status === "running") return <Loader2 className="size-4 animate-spin" aria-hidden />;
   return <CircleSlash className="size-4" aria-hidden />;
@@ -457,7 +457,7 @@ function RunDetail({ runId }: { runId: string }) {
           <ul className="space-y-3">
             {toolCalls.map((call) => {
               const payload = readToolCallPayload(call.result);
-              const ok = call.status === "succeeded";
+              const ok = call.status === "completed";
               return (
                 <li key={call.id} className="rounded-md border border-border bg-background p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

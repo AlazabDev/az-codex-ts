@@ -66,7 +66,7 @@ async function loadToolCallCounts(client: Supabase, ownerId: string, runIds: str
   for (const call of data) {
     const entry = counts.get(call.run_id) ?? { total: 0, failed: 0 };
     entry.total += 1;
-    if (call.status !== "succeeded") entry.failed += 1;
+    if (call.status !== "completed") entry.failed += 1;
     counts.set(call.run_id, entry);
   }
   return counts;
@@ -122,14 +122,14 @@ async function countToolCalls(client: Supabase, ownerId: string): Promise<number
 }
 
 async function loadSummary(client: Supabase, ownerId: string): Promise<ExecutionSummary> {
-  const [total, succeeded, failed, running, toolCalls] = await Promise.all([
+  const [total, completed, failed, running, toolCalls] = await Promise.all([
     countRuns(client, ownerId),
-    countRuns(client, ownerId, "succeeded"),
+    countRuns(client, ownerId, "completed"),
     countRuns(client, ownerId, "failed"),
     countRuns(client, ownerId, "running"),
     countToolCalls(client, ownerId),
   ]);
-  return { total, succeeded, failed, running, toolCalls };
+  return { total, completed, failed, running, toolCalls };
 }
 
 async function loadProviders(client: Supabase, ownerId: string): Promise<string[]> {
