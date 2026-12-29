@@ -2,10 +2,7 @@
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { IoAdapter } from '@nestjs/platform-socket.io';
-import {
-  io,
-  type Socket,
-} from '../../web/node_modules/socket.io-client/build/cjs/index.js';
+import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../auth/auth.service';
 import { FilesGateway } from './files.gateway';
 import { FileWatchCoordinatorService } from './file-watch-coordinator.service';
