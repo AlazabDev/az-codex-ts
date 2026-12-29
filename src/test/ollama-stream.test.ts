@@ -4,8 +4,10 @@ import { z } from "zod";
 import { ollamaChatModel } from "@/lib/ai/ollama.server";
 
 beforeEach(() => {
-  vi.stubEnv("SUPABASE_URL", "https://test.supabase.co");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+  vi.stubEnv("OLLAMA_BASE_URL", "http://localhost:11434");
+  vi.stubEnv("OLLAMA_AUTH_USER", "");
+  vi.stubEnv("OLLAMA_AUTH_PASS", "");
+  vi.stubEnv("OLLAMA_API_KEY", "");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,12 +52,10 @@ describe("real AI SDK Ollama protocol", () => {
     expect(body).toContain("أفكر");
     expect(body).toContain('"type":"text-delta"');
     expect(await result.text).toBe("مرحبا محمد");
-    expect(fetchMock.mock.calls[0]![0]).toBe("https://test.supabase.co/functions/v1/ollama-proxy");
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://localhost:11434/v1/chat/completions");
     const options = fetchMock.mock.calls[0]![1];
-    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer test-service-key");
-    const envelope = JSON.parse(options.body);
-    expect(envelope.path).toBe("/v1/chat/completions");
-    const payload = envelope.body;
+    expect(new Headers(options.headers).get("Authorization")).toBe("Bearer ollama-test-key");
+    const payload = JSON.parse(options.body);
     expect(payload.model).toBe("qwen:8b");
     expect(payload.stream).toBe(true);
     expect(payload).not.toHaveProperty("reasoning_effort");
@@ -96,7 +96,7 @@ describe("real AI SDK Ollama protocol", () => {
     expect(await result.text).toBe("42 projects");
     expect(execute).toHaveBeenCalledWith({ name: "projects" }, expect.anything());
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const followup = JSON.parse(fetchMock.mock.calls[1]![1].body).body;
+    const followup = JSON.parse(fetchMock.mock.calls[1]![1].body);
     expect(followup.messages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ role: "tool", tool_call_id: "call_1", content: '{"count":42}' }),

@@ -2,7 +2,6 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type UIMessage } from "ai";
 import { z } from "zod";
 import { ollamaModelSchema } from "@/lib/agents";
-import { getSupabaseEnv, getSupabaseServiceRoleKey } from "@/integrations/supabase/env";
 
 export class OllamaError extends Error {
   constructor(
@@ -33,52 +32,96 @@ function upstreamError(status: number): OllamaError {
   return new OllamaError("upstream", `تعذر إكمال الطلب لدى Ollama (${status})؛ راجع سجل الخدمة.`);
 }
 
-// Fixed application endpoint. Credentials remain server-side.
-export const OLLAMA_BASE_URL = "https://ollama.alazab.com";
-export const OLLAMA_TEST_TIMEOUT_MS = 300_000;
+type OllamaAuthMode = "basic" | "bearer" | "none";
 
-export function ollamaConfig() {
-  const projectURL = getSupabaseEnv().url;
-  const key = getSupabaseServiceRoleKey();
-  if (!projectURL || !key) throw new OllamaError(
-    "configuration",
-    "يلزم إعداد SUPABASE_URL وSUPABASE_SERVICE_ROLE_KEY على خادم AZ-Codex للوصول إلى Edge Function.",
-  );
-  const parsed = new URL(projectURL);
-  if (parsed.protocol !== "https:") throw new OllamaError("configuration", "Supabase URL must use HTTPS");
-  return {
-    baseURL: parsed.origin + "/functions/v1/ollama-proxy",
-    headers: { Authorization: `Bearer ${key}`, apikey: key },
-    authMode: "supabase-edge",
-  };
+function configurationError(message: string) {
+  return new OllamaError("configuration", message);
 }
 
-async function ollamaProxyFetch(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-  const { baseURL, headers } = ollamaConfig();
-  const response = await fetch(baseURL, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ path, ...(body === undefined ? {} : { body }) }),
-    ...(signal ? { signal } : {}),
-    redirect: "error",
-  });
-  return response;
+function ollamaBaseUrl(raw: string | undefined) {
+  const value = raw?.trim() || "http://127.0.0.1:11434";
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw configurationError("عنوان OLLAMA_BASE_URL غير صالح على خادم التطبيق.");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:")
+    throw configurationError("يجب أن يبدأ OLLAMA_BASE_URL بـ http:// أو https://.");
+  if (url.username || url.password)
+    throw configurationError(
+      "لا تضع بيانات الدخول داخل OLLAMA_BASE_URL؛ استخدم OLLAMA_AUTH_USER وOLLAMA_AUTH_PASS.",
+    );
+  if (url.search || url.hash)
+    throw configurationError("لا يسمح بمعلمات الاستعلام أو الأجزاء داخل OLLAMA_BASE_URL.");
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path !== "" && path !== "/v1")
+    throw configurationError(
+      "يجب أن يكون مسار OLLAMA_BASE_URL جذر الخدمة فقط، مع /v1 اختياري في النهاية.",
+    );
+  return url.origin;
 }
 
 export function ollamaTestTimeoutMs() {
-  return OLLAMA_TEST_TIMEOUT_MS;
+  const seconds = Number(process.env["OLLAMA_TEST_TIMEOUT_SECONDS"] ?? 300);
+  if (!Number.isFinite(seconds) || seconds < 15 || seconds > 900) return 300_000;
+  return Math.round(seconds * 1000);
+}
+
+export function ollamaConfig() {
+  const baseURL = ollamaBaseUrl(process.env["OLLAMA_BASE_URL"]);
+  const user = process.env["OLLAMA_AUTH_USER"]?.trim() ?? "";
+  const password = process.env["OLLAMA_AUTH_PASS"] ?? "";
+  const apiKey = process.env["OLLAMA_API_KEY"]?.trim() ?? "";
+  if (Boolean(user) !== Boolean(password))
+    throw configurationError(
+      "يجب ضبط OLLAMA_AUTH_USER وOLLAMA_AUTH_PASS معًا، أو تركهما فارغين.",
+    );
+  const headers: Record<string, string> = {};
+  let authMode: OllamaAuthMode = "none";
+  if (user) {
+    headers["Authorization"] = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+    authMode = "basic";
+  } else if (apiKey) {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+    authMode = "bearer";
+  }
+  return { baseURL, headers, authMode };
 }
 
 export function ollamaModelName(model: string) {
   return ollamaModelSchema.parse(model).slice(7);
 }
 
-async function ollamaRequest(path: string, body?: unknown, signal?: AbortSignal) {
+type OllamaFetchOptions = {
+  method?: "GET" | "POST";
+  body?: unknown;
+  signal?: AbortSignal | undefined;
+  accept?: string | undefined;
+};
+
+async function fetchOllama(path: string, options: OllamaFetchOptions = {}) {
+  const { baseURL, headers } = ollamaConfig();
+  const requestHeaders: Record<string, string> = { ...headers };
+  if (options.accept) requestHeaders["Accept"] = options.accept;
+  if (options.body !== undefined) requestHeaders["Content-Type"] = "application/json";
+  return fetch(baseURL + path, {
+    method: options.method ?? (options.body === undefined ? "GET" : "POST"),
+    headers: requestHeaders,
+    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(options.signal ? { signal: options.signal } : {}),
+    redirect: "error",
+  });
+}
+
+async function ollamaRequest(path: string, options: OllamaFetchOptions = {}) {
   const timeout = AbortSignal.timeout(15_000);
-  const response = await ollamaProxyFetch(
-    path, body, signal ? AbortSignal.any([signal, timeout]) : timeout,
-  );
-  if (!response.ok) throw upstreamError(response.status);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const response = await fetchOllama(path, { ...options, signal });
+  if (!response.ok) {
+    if (response.body) await response.body.cancel().catch(() => {});
+    throw upstreamError(response.status);
+  }
   return response.json();
 }
 
@@ -95,7 +138,7 @@ export async function listOllamaModels() {
 export async function ollamaCapabilities(model: string, signal?: AbortSignal) {
   const data = z
     .object({ capabilities: z.array(z.string()).optional() })
-    .parse(await ollamaRequest("/api/show", { model: ollamaModelName(model) }, signal));
+    .parse(await ollamaRequest("/api/show", { body: { model: ollamaModelName(model) }, signal }));
   // Older Ollama versions omit capabilities. Text chat remains available;
   // tools and images are enabled only when explicitly advertised.
   const capabilities = data.capabilities ?? ["completion"];
@@ -129,12 +172,17 @@ export function validateOllamaAttachments(messages: UIMessage[], vision: boolean
 export function ollamaChatModel(model: string) {
   return createOpenAICompatible({
     name: "ollama",
-    baseURL: "https://ollama-proxy.invalid/v1",
+    baseURL: "https://ollama.invalid/v1",
     includeUsage: true,
     fetch: async (_input, init) => {
       if (typeof init?.body !== "string") throw new OllamaError("configuration", "Missing chat request");
       const payload = JSON.parse(init.body) as Record<string, unknown>;
-      return ollamaProxyFetch("/v1/chat/completions", payload, init.signal ?? undefined);
+      return fetchOllama("/v1/chat/completions", {
+        method: "POST",
+        body: payload,
+        signal: init.signal ?? undefined,
+        accept: payload["stream"] === true ? "text/event-stream" : "application/json",
+      });
     },
   }).chatModel(ollamaModelName(model));
 }
