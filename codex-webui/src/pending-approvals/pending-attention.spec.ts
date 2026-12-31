@@ -52,6 +52,7 @@ describe('global human attention', () => {
       changes as unknown as ConversationBranchMutationsService,
     );
     gateway.server = {
+      use: vi.fn(),
       to: (room: string) => ({
         emit: (event: string, payload: unknown) =>
           events.push({ room, event, payload }),

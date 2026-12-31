@@ -61,6 +61,7 @@ describe('AppModule', () => {
       const snapshots: unknown[] = [];
       service.onModuleInit();
       gateway.server = {
+        use: vi.fn(),
         to: () => ({
           emit: (event: string) => {
             if (event !== 'codex.notification') return;
