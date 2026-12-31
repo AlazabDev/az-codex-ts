@@ -18,6 +18,12 @@ import { AGENT_DOMAIN_KNOWLEDGE } from "@/lib/agent-knowledge";
 import { parseAgents, resolveAgent } from "@/lib/agents";
 import { collectNewToolCalls, providerForModel } from "@/lib/execution";
 import { finishExecutionRun, startExecutionRun } from "@/lib/ai/execution-log.server";
+import {
+  CHAT_ATTACHMENT_BUCKET,
+  CHAT_ATTACHMENT_URL_TTL_SECONDS,
+  refreshOwnedChatMessageAttachments,
+} from "@/lib/chat-attachments";
+import { reconcileChatMessages } from "@/lib/chat-message-security";
 
 const SYSTEM = `أنت AzCodex، وكيل هندسة وتشغيل ذكي لمجموعة العزب (Alazab Group).
 تساعد في تطوير البرمجيات، Frappe و ERPNext، Git، البنية التحتية، والتشخيص.
@@ -91,11 +97,11 @@ export const Route = createFileRoute("/api/chat")({
           return json(400, "طلب غير صالح");
         }
         if (!isRecord(body)) return json(400, "طلب غير صالح");
-        const messages = body["messages"];
+        const submittedMessages = body["messages"];
         const threadId = body["threadId"];
         if (
-          !Array.isArray(messages) ||
-          !messages.every(isConversationMessage) ||
+          !Array.isArray(submittedMessages) ||
+          !submittedMessages.every(isConversationMessage) ||
           typeof threadId !== "string" ||
           !threadId
         ) {
@@ -113,6 +119,41 @@ export const Route = createFileRoute("/api/chat")({
           .eq("id", threadId)
           .maybeSingle();
         if (!thread) return json(404, "المحادثة غير موجودة");
+
+        const { data: storedRows, error: storedError } = await supabase
+          .from("messages")
+          .select("sdk_id,role,parts")
+          .eq("thread_id", threadId)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: true });
+        if (storedError) return json(500, "تعذر تحميل سجل المحادثة");
+        const storedMessages: UIMessage[] = [];
+        for (const row of storedRows ?? []) {
+          const stored = { id: row.sdk_id, role: row.role, parts: row.parts };
+          if (!isConversationMessage(stored)) return json(500, "سجل المحادثة غير صالح");
+          storedMessages.push(stored);
+        }
+        const trustedMessages = reconcileChatMessages(
+          storedMessages,
+          submittedMessages,
+        );
+        if (!trustedMessages) return json(400, "تحتوي المحادثة على رسائل غير موثقة");
+        let messages: UIMessage[];
+        try {
+          messages = await refreshOwnedChatMessageAttachments(
+            trustedMessages,
+            userId,
+            threadId,
+            async (path) => {
+              const { data: signed, error } = await supabase.storage
+                .from(CHAT_ATTACHMENT_BUCKET)
+                .createSignedUrl(path, CHAT_ATTACHMENT_URL_TTL_SECONDS);
+              return error ? null : signed?.signedUrl ?? null;
+            },
+          );
+        } catch {
+          return json(503, "تعذر الوصول إلى مرفق سابق في المحادثة");
+        }
 
         // Route directly to the selected provider; never silently fall back.
         const isFoundry = agent.model === "foundry";

@@ -1,5 +1,7 @@
 /** Pinned-binary integration checks; all configuration and cache files live in disposable homes. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -213,5 +215,17 @@ describe('pinned catalog parser and lifecycle', () => {
     await expect(
       native.validate(' '.repeat(CATALOG_MAX_BYTES + 1)),
     ).rejects.toThrow('8 MiB');
+  });
+  it('rejects a catalog symlink that resolves outside CODEX_HOME', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'catalog-outside-'));
+    const outsideFile = join(outside, 'catalog.json');
+    const insideLink = join(fixture.home, 'outside-link.json');
+    try {
+      writeFileSync(outsideFile, baseline);
+      symlinkSync(outsideFile, insideLink);
+      await expect(native.validateFile(insideLink)).rejects.toThrow('inside CODEX_HOME');
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

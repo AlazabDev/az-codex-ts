@@ -116,6 +116,17 @@ describe('CodexJsonRpcClient', () => {
     expect(message.params.input[0].text).toBe('private@example.com please help');
   });
 
+  it('redacts account email addresses from audit entries', () => {
+    const line = serializeCodexAuditEntry('in', {
+      method: 'account/read',
+      result: { account: { email: 'private@example.com' } },
+    });
+    expect(line).not.toContain('private@example.com');
+    expect(JSON.parse(line)).toMatchObject({
+      msg: { result: { account: { email: '[REDACTED]' } } },
+    });
+  });
+
   it('should emit serverRequest events', async () => {
     client.serverRequests.setHandler(() => true);
     const received = new Promise((resolve) =>

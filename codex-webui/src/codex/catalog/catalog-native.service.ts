@@ -5,11 +5,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  assertCatalogPathInsideHome,
   catalogPointer,
   editCatalogPointer,
   readCatalogFile,
 } from './catalog-files';
-import { resolve } from 'node:path';
 import { CatalogPathsService } from './catalog-paths.service';
 
 export const CATALOG_MAX_BYTES = 8 * 1024 * 1024;
@@ -71,7 +71,10 @@ export class CatalogNativeService {
             if (pointer)
               content = editCatalogPointer(
                 content,
-                resolve(this.paths.home, pointer),
+                await assertCatalogPathInsideHome(
+                  this.paths.home,
+                  this.paths.resolveCatalogPointer(pointer),
+                ),
               );
           }
           await writeFile(join(directory, name), content, { mode: 0o600 });
@@ -101,7 +104,7 @@ export class CatalogNativeService {
   /** Validates a referenced catalog without ever writing that file. */
   async validateFile(path: string): Promise<ModelCatalog> {
     // Bounded acquisition, not just bounded parsing: the path is user-supplied.
-    return this.validate(await readCatalogFile(path));
+    return this.validate(await readCatalogFile(path, this.paths.home));
   }
 
   private async isolated<T>(

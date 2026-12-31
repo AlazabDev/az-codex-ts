@@ -34,6 +34,12 @@ describe('catalog file storage', () => {
     ).toBe('C:\\data\\models.json');
     expect(editCatalogPointer(before, null)).toBe(before);
   });
+  it('resolves model catalogs only inside CODEX_HOME', () => {
+    const { storage, paths } = fixture;
+    expect(storage.resolvePointer('models.json')).toBe(join(paths.home, 'models.json'));
+    expect(() => storage.resolvePointer('../outside.json')).toThrow('inside CODEX_HOME');
+    expect(() => storage.resolvePointer('/etc/passwd')).toThrow('inside CODEX_HOME');
+  });
   it('draft saves preserve the live catalog, pointer and previous activation', () => {
     const { storage, paths } = fixture;
     const active = storage.candidatePath();

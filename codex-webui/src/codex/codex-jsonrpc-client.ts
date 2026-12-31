@@ -28,6 +28,7 @@ const AUDIT_CREDENTIAL_KEYS = new Set([
 /** Free-form content can contain conversation text or personal information. */
 const AUDIT_PRIVATE_TEXT_KEYS = new Set([
   'content',
+  'email',
   'input',
   'instructions',
   'message',

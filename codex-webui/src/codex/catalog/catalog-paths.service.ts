@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 @Injectable()
 export class CatalogPathsService {
@@ -18,6 +18,20 @@ export class CatalogPathsService {
   /** User-level config path, independent of config/read. */
   get configFile(): string {
     return join(this.home, 'config.toml');
+  }
+  /** Resolves a model catalog pointer without allowing lexical escape from CODEX_HOME. */
+  resolveCatalogPointer(pointer: string): string {
+    if (typeof pointer !== 'string' || !pointer.trim())
+      throw new Error('Model catalog path must be a nonempty string');
+    const root = resolve(this.home);
+    const target = resolve(root, pointer);
+    const relativeTarget = relative(root, target);
+    if (
+      relativeTarget === '..' ||
+      relativeTarget.startsWith(`..${sep}`) ||
+      isAbsolute(relativeTarget)
+    ) throw new Error('Model catalog files must stay inside CODEX_HOME');
+    return target;
   }
   /** Application-owned writable catalog directory, persisted by the Codex-home volume. */
   get directory(): string {

@@ -17,6 +17,7 @@ import { Server, Socket } from 'socket.io';
 import { TerminalService } from './terminal.service';
 import { TerminalExceptionFilter, terminalErrorAck } from './terminal-errors';
 import { BusinessException } from '../common/business.exception';
+import { socketCorsOrigin } from '../common/socket-cors';
 import { ApiKeyGuard } from '../auth/api-key.guard';
 import { ErrorCode } from '../common/error-codes';
 import type {
@@ -31,7 +32,7 @@ import type {
   TerminalRecoverDto,
 } from './terminal.types';
 
-@WebSocketGateway({ namespace: '/ws', cors: { origin: '*' } })
+@WebSocketGateway({ namespace: '/ws', cors: { origin: socketCorsOrigin } })
 // The application-wide `APP_GUARD` does not reach `@SubscribeMessage` handlers —
 // measured: removing this decorator lets an invalid token through `terminal.list`
 // with `ok: true`. Connection-level authentication in the conversation gateway is

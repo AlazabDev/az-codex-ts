@@ -1,5 +1,5 @@
 # Current review
-- [ ] Finish selected security items after confirming attachment access duration, upload types, Frappe users, and catalog path scope.
+- [ ] Finalize Frappe MCP access after confirming which signed-in users may read records.
 - [ ] Enable leaked-password protection for Supabase Auth manually, then rerun the security scan.
 - [ ] Expand multi-agent settings with Foundry targets and per-agent connection checks.
 - [ ] Run regression tests and verify available public flows; report live-service blockers.
