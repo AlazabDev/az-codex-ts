@@ -119,26 +119,48 @@ describe('global human attention', () => {
     expect(subject.changes[1].diff).toBe('-BETA\n');
   });
 
-  it('offers denial without a file subject and enforces it on Socket.IO too', () => {
+  /** Runs the real handshake so the socket can answer pending requests. */
+  async function connectSocket(id: string) {
+    const client = {
+      id,
+      handshake: { auth: { token: 'test-api-key' }, headers: {} },
+      join: vi.fn(),
+      emit: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    await gateway.handleConnection(client as never);
+    return client;
+  }
+
+  it('offers denial without a file subject and enforces it on Socket.IO too', async () => {
     const fixture = fileApprovalFixture();
     transport.receive(fixture.request);
     const row = controller.listPending().requests[0];
     transport.notify(fixture.started);
     expect(controller.listPending().requests[0].reviewSubject).toBeNull();
     expect(() =>
-      gateway.handleServerResponse({ id: 'browser' } as never, {
+      gateway.handleServerResponse({ id: 'anonymous' } as never, {
+        id: 31,
+        instanceId: row.instanceId,
+        result: { decision: 'decline' },
+      }),
+    ).toThrow('Authentication required');
+    const browser = await connectSocket('browser');
+    const oldBrowser = await connectSocket('old-browser');
+    expect(() =>
+      gateway.handleServerResponse(browser as never, {
         id: 31,
         instanceId: row.instanceId,
         result: { decision: 'accept' },
       }),
     ).toThrow('change set');
     expect(() =>
-      gateway.handleServerResponse(
-        { id: 'old-browser' } as never,
-        { id: 31, result: { decision: 'decline' } } as never,
-      ),
+      gateway.handleServerResponse(oldBrowser as never, {
+        id: 31,
+        result: { decision: 'decline' },
+      } as never),
     ).toThrow('instanceId');
-    gateway.handleServerResponse({ id: 'browser' } as never, {
+    gateway.handleServerResponse(browser as never, {
       id: 31,
       instanceId: row.instanceId,
       result: { decision: 'decline' },

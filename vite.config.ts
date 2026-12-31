@@ -65,7 +65,11 @@ export default defineConfig({
       __SUPABASE_PUBLIC_ENV__: JSON.stringify(JSON.stringify(supabaseEnv)),
     },
     server: {
-      allowedHosts: ["workspace-e63n62kj-6ee2ac01940bb1c1.v0.build", ".v0.build"],
+      allowedHosts: [
+        "workspace-e63n62kj-6ee2ac01940bb1c1.v0.build",
+        "sb-2wb6c41opphm.vercel.run",
+        ".v0.build",
+      ],
     },
   },
   tanstackStart: {
