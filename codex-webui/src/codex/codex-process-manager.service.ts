@@ -220,7 +220,10 @@ export class CodexProcessManager implements OnModuleInit, OnModuleDestroy {
         // Bounded and asynchronous: this path is user-controlled, and a FIFO or
         // a stalled mount read synchronously here would freeze the whole Nest
         // process, taking the repair endpoints down with it.
-        await readCatalogFile(this.storage.resolvePointer(configuredPointer));
+        await readCatalogFile(
+          this.storage.resolvePointer(configuredPointer),
+          this.storage.paths.home,
+        );
       } catch (error) {
         throw new CodexStartupError(
           'Cannot read configured catalog',
@@ -307,7 +310,10 @@ export class CodexProcessManager implements OnModuleInit, OnModuleDestroy {
         this.storage.runningPaths.add(this.storage.resolvePointer(pointer));
       this.storage.runningContent =
         typeof pointer === 'string'
-          ? await readCatalogFile(this.storage.resolvePointer(pointer))
+          ? await readCatalogFile(
+              this.storage.resolvePointer(pointer),
+              this.storage.paths.home,
+            )
           : null;
       await current.request('model/list', { includeHidden: true, limit: 1 });
       if (this.client !== current)

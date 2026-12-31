@@ -397,6 +397,34 @@ describe('FilesService', () => {
   });
 
   describe('saveUploadedFiles', () => {
+    it.each([
+      'note.md', 'note.txt', 'data.json', 'config.toml', 'config.yaml',
+      'config.yml', 'data.csv', 'page.xml', 'page.html', 'style.css',
+      'app.js', 'app.jsx', 'app.ts', 'app.tsx', 'script.py', 'main.rs',
+      'main.go', 'Main.java', 'query.sql', 'script.sh', 'photo.png',
+      'photo.jpg', 'photo.jpeg', 'photo.webp', 'document.pdf',
+    ])('accepts approved workspace upload %s', async (filename) => {
+      const result = await service.saveUploadedFiles(
+        tmpDir,
+        uploadInputs([{ relativePath: filename, content: 'allowed' }]),
+      );
+      expect(result.files).toHaveLength(1);
+      await expect(fs.readFile(path.join(tmpDir, filename), 'utf-8')).resolves.toBe('allowed');
+    });
+
+    it.each(['payload.exe', 'vector.svg', 'animation.gif', 'no-extension'])(
+      'rejects unsupported workspace upload %s before saving',
+      async (filename) => {
+        await expect(
+          service.saveUploadedFiles(
+            tmpDir,
+            uploadInputs([{ relativePath: filename, content: 'blocked' }]),
+          ),
+        ).rejects.toMatchObject({ errorCode: ErrorCode.files.uploadPathInvalid });
+        await expect(fs.stat(path.join(tmpDir, filename))).rejects.toThrow();
+      },
+    );
+
     it('should preserve folder upload hierarchy', async () => {
       const result = await service.saveUploadedFiles(
         tmpDir,

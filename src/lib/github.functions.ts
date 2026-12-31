@@ -2,14 +2,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { githubOauthReturnUrl } from './github-oauth-url';
 const BASE = 'https://connector-gateway.lovable.dev';
 const SCOPES = ['read:user','repo'];
 export const startGithubConnect = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {getConnectionKeyForUser}=await import('./integrations/connections.server'); const {authorizeAppUserOAuth}=await import('@/integrations/lovable/appUserConnector');
  const clientAPIKey=process.env['GITHUB_APP_USER_CONNECTOR_CLIENT_API_KEY']; if(!clientAPIKey)throw new Error('إعداد GitHub غير مكتمل');
- const req=getRequest(); const url=new URL(req.url); const host=url.hostname==='localhost'?req.headers.get('x-forwarded-host'):null;
+ const req=getRequest();
  const connectionAPIKey=await getConnectionKeyForUser(context.userId,'github');
- return authorizeAppUserOAuth({gatewayBaseUrl:BASE,connectorId:'github',appUserId:context.userId,clientAPIKey,returnUrl:new URL('/oauth/github/return',host?`https://${host}`:url.origin).toString(),...(connectionAPIKey?{connectionAPIKey}:{}),credentialsConfiguration:{scopes:SCOPES}});
+ return authorizeAppUserOAuth({gatewayBaseUrl:BASE,connectorId:'github',appUserId:context.userId,clientAPIKey,returnUrl:githubOauthReturnUrl(req.url,req.headers.get('x-forwarded-host')),...(connectionAPIKey?{connectionAPIKey}:{}),credentialsConfiguration:{scopes:SCOPES}});
 });
 export const completeGithubConnection=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((d)=>z.object({code:z.string().min(1).max(4096)}).parse(d)).handler(async({context,data})=>{
  const {exchangeAppUserOAuthCode}=await import('@/integrations/lovable/appUserConnector'); const {saveConnectionKeyForUser}=await import('./integrations/connections.server');

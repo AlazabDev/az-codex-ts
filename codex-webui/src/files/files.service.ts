@@ -31,6 +31,11 @@ const MAX_READ_SIZE = 5 * 1024 * 1024;
 
 /** Prefix used for upload temp files written next to their final target. */
 const UPLOAD_TEMP_PREFIX = '.codex-upload-';
+const ALLOWED_WORKSPACE_UPLOAD_EXTENSIONS = new Set([
+  '.md', '.txt', '.json', '.toml', '.yaml', '.yml', '.csv', '.xml', '.html',
+  '.css', '.js', '.jsx', '.ts', '.tsx', '.py', '.rs', '.go', '.java', '.sql',
+  '.sh', '.png', '.jpg', '.jpeg', '.webp', '.pdf',
+]);
 
 /** Parsed fallback excluded dirs derived from the settings default. */
 const DEFAULT_EXCLUDED_DIRS = new Set(
@@ -970,9 +975,16 @@ export class FilesService implements OnModuleDestroy {
     upload: FileUploadInput,
     overwrite: boolean,
   ): Promise<UploadedFileResult> {
+    const uploadName = upload.relativePath ?? upload.filename;
+    if (!ALLOWED_WORKSPACE_UPLOAD_EXTENSIONS.has(path.extname(uploadName).toLowerCase())) {
+      throw BusinessException.badRequest(
+        ErrorCode.files.uploadPathInvalid,
+        'Unsupported workspace upload file type',
+      );
+    }
     const requestedTarget = this.resolveUploadTargetPath(
       destinationRoot,
-      upload.relativePath ?? upload.filename,
+      uploadName,
     );
     const parentDir = path.dirname(requestedTarget);
     // Check before mkdir as well: following a symlink while creating nested

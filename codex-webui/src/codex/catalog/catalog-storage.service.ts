@@ -34,7 +34,7 @@ export class CatalogStorageService {
   }
   /** Resolves relative catalog paths against the user configuration directory. */
   resolvePointer(pointer: string): string {
-    return resolve(this.paths.home, pointer);
+    return this.paths.resolveCatalogPointer(pointer);
   }
   /** Returns the user-level pointer, preserving absence. */
   pointer(): string | null {

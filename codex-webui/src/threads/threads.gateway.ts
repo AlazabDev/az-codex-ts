@@ -30,6 +30,7 @@ import { projectNotificationForClient } from '../turn-errors/turn-error-projecti
 import { ThreadMetadataService } from './thread-metadata.service';
 import { ConversationBranchesService } from '../conversation-branches/conversation-branches.service';
 import { ConversationBranchMutationsService } from '../conversation-branches/conversation-branch-mutations.service';
+import { socketCorsOrigin } from '../common/socket-cors';
 
 /** Only sockets whose asynchronous authentication completed join this room. */
 const AUTHENTICATED_ROOM = 'webui:authenticated';
@@ -53,7 +54,7 @@ export type CodexSocketLifecycleEvent =
       failedThreadIds: string[];
     };
 
-@WebSocketGateway({ namespace: '/ws', cors: { origin: '*' } })
+@WebSocketGateway({ namespace: '/ws', cors: { origin: socketCorsOrigin } })
 export class ThreadsGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
 {
@@ -81,6 +82,20 @@ export class ThreadsGateway
   ) {}
 
   afterInit(): void {
+    this.server.use((client, next) => {
+      const token = this.extractSocketToken(client);
+      void this.authService
+        .authenticateToken(token, client.id)
+        .then((result) => {
+          if (!result.ok) {
+            next(new Error('Authentication required'));
+            return;
+          }
+          if (client.data) client.data['authenticated'] = true;
+          next();
+        })
+        .catch(() => next(new Error('Authentication required')));
+    });
     this.changes.add(
       merge(
         this.metadata.changes,
@@ -161,9 +176,12 @@ export class ThreadsGateway
 
   /** Validates auth token on connection; disconnects unauthorized clients. */
   async handleConnection(client: Socket): Promise<void> {
-    const token = this.extractSocketToken(client);
-
-    if (!(await this.authService.authenticateToken(token, client.id)).ok) {
+    const acceptedByNamespaceMiddleware = client.data?.['authenticated'] === true;
+    const token = acceptedByNamespaceMiddleware ? null : this.extractSocketToken(client);
+    if (
+      !acceptedByNamespaceMiddleware &&
+      !(await this.authService.authenticateToken(token, client.id)).ok
+    ) {
       this.authenticatedSocketIds.delete(client.id);
       this.logger.warn(`Rejected unauthenticated socket: ${client.id}`);
       client.disconnect(true);
@@ -171,6 +189,7 @@ export class ThreadsGateway
     }
 
     if (client.disconnected) return;
+    if (client.data) client.data['authenticated'] = true;
     this.authenticatedSocketIds.add(client.id);
     await client.join(AUTHENTICATED_ROOM);
     // A reconnect may have missed every lifecycle event. These initial signals

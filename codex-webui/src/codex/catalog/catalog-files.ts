@@ -10,8 +10,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { dirname, isAbsolute, relative, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
 
@@ -32,14 +32,29 @@ export const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
  * @returns File contents as UTF-8.
  * @throws If the path is not a regular file or exceeds the size ceiling.
  */
-export async function readCatalogFile(path: string): Promise<string> {
-  const stats = statSync(path);
-  if (!stats.isFile()) throw new Error(`Not a regular file: ${path}`);
+export async function assertCatalogPathInsideHome(
+  home: string,
+  candidate: string,
+): Promise<string> {
+  const [realHome, realCandidate] = await Promise.all([realpath(home), realpath(candidate)]);
+  const relativeCandidate = relative(realHome, realCandidate);
+  if (
+    relativeCandidate === '..' ||
+    relativeCandidate.startsWith(`..${sep}`) ||
+    isAbsolute(relativeCandidate)
+  ) throw new Error('Model catalog files must stay inside CODEX_HOME');
+  return realCandidate;
+}
+
+export async function readCatalogFile(path: string, home: string): Promise<string> {
+  const safePath = await assertCatalogPathInsideHome(home, path);
+  const stats = statSync(safePath);
+  if (!stats.isFile()) throw new Error(`Not a regular file: ${safePath}`);
   if (stats.size > MAX_CATALOG_BYTES)
     throw new Error(
       `Catalog exceeds ${MAX_CATALOG_BYTES} bytes: ${String(stats.size)}`,
     );
-  return readFile(path, 'utf8');
+  return readFile(safePath, 'utf8');
 }
 
 /** Reads an optional file; permission and I/O errors are never treated as absence. */

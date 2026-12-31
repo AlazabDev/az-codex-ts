@@ -17,6 +17,9 @@ const CHAT_UPLOAD_DIR_NAME = 'webui-uploads';
 const CHAT_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 const CHAT_UPLOAD_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 const MAX_EXTENSION_LENGTH = 32;
+const ALLOWED_CHAT_UPLOAD_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.pdf', '.txt', '.md', '.csv', '.json',
+]);
 
 export interface ChatUploadInput {
   filename: string;
@@ -174,6 +177,12 @@ export class ChatUploadService {
       throw BusinessException.badRequest(
         ErrorCode.chat.fileInvalid,
         'Uploaded file filename must not contain path separators',
+      );
+    }
+    if (!ALLOWED_CHAT_UPLOAD_EXTENSIONS.has(path.extname(filename).toLowerCase())) {
+      throw BusinessException.badRequest(
+        ErrorCode.chat.fileInvalid,
+        'Unsupported chat attachment file type',
       );
     }
   }

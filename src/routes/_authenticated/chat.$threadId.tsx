@@ -48,6 +48,13 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { AzLogo } from "@/components/AzLogo";
 import { AgentSwitcher } from "@/components/AgentSwitcher";
 import { parseAgents } from "@/lib/agents";
+import {
+  CHAT_ATTACHMENT_BUCKET,
+  CHAT_ATTACHMENT_URL_TTL_SECONDS,
+  getOwnedChatAttachmentObjectPath,
+  isAllowedChatAttachmentFilename,
+  renewOwnedChatAttachmentUrl,
+} from "@/lib/chat-attachments";
 import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
 
@@ -161,6 +168,9 @@ function ChatWindow({ threadId, initial }: { threadId: string; initial: UIMessag
     const uploaded: FileUIPart[] = [];
 
     for (const file of files) {
+      if (!isAllowedChatAttachmentFilename(file.filename ?? "")) {
+        throw new Error("صيغة الملف غير مسموحة كمرفق للمحادثة");
+      }
       const res = await fetch(file.url);
       const blob = await res.blob();
       const safeName = (file.filename || "file").replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -178,15 +188,19 @@ function ChatWindow({ threadId, initial }: { threadId: string; initial: UIMessag
         continue;
       }
 
-      const { data: signedData } = await supabase.storage
-        .from("chat-attachments")
-        .createSignedUrl(uploadData.path, 60 * 60 * 24);
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from(CHAT_ATTACHMENT_BUCKET)
+        .createSignedUrl(uploadData.path, CHAT_ATTACHMENT_URL_TTL_SECONDS);
+      if (signedError || !signedData?.signedUrl) {
+        await supabase.storage.from(CHAT_ATTACHMENT_BUCKET).remove([uploadData.path]);
+        throw new Error("تعذر إنشاء رابط آمن للمرفق");
+      }
 
       uploaded.push({
         type: "file",
         filename: file.filename ?? safeName,
         mediaType: file.mediaType,
-        url: signedData?.signedUrl || file.url,
+        url: signedData.signedUrl,
       });
     }
 
@@ -281,11 +295,12 @@ function ChatWindow({ threadId, initial }: { threadId: string; initial: UIMessag
                         {m.parts
                           .filter((p): p is FileUIPart => p.type === "file")
                           .map((f, idx) => (
-                            <Attachment key={idx} data={{ ...f, id: `${m.id}-${idx}` }} className="rounded-lg border border-border bg-card/30 backdrop-blur-sm shadow-sm transition-transform hover:scale-[1.01]">
-                              <AttachmentPreview />
-                              <AttachmentInfo />
-                              <AttachmentDownload />
-                            </Attachment>
+                            <ChatAttachment
+                              key={`${m.id}-${idx}`}
+                              file={f}
+                              id={`${m.id}-${idx}`}
+                              threadId={threadId}
+                            />
                           ))}
                       </Attachments>
                     )}
@@ -403,20 +418,98 @@ function ChatWindow({ threadId, initial }: { threadId: string; initial: UIMessag
   );
 }
 
-function AttachmentDownload() {
+function ChatAttachment({
+  file,
+  id,
+  threadId,
+}: {
+  file: FileUIPart;
+  id: string;
+  threadId: string;
+}) {
+  const [previewUrl, setPreviewUrl] = useState(file.url);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getUser();
+      const userId = data.user?.id;
+      if (!userId || !getOwnedChatAttachmentObjectPath(file.url, userId, threadId)) return;
+      const signedUrl = await renewOwnedChatAttachmentUrl(
+        file.url,
+        userId,
+        threadId,
+        async (path, expiresIn) => {
+          const { data: signed, error } = await supabase.storage
+            .from(CHAT_ATTACHMENT_BUCKET)
+            .createSignedUrl(path, expiresIn);
+          return error ? null : signed?.signedUrl ?? null;
+        },
+      );
+      if (active && signedUrl) setPreviewUrl(signedUrl);
+    })().catch(() => undefined);
+    return () => { active = false; };
+  }, [file.url, threadId]);
+
+  return (
+    <Attachment
+      data={{ ...file, id, url: previewUrl }}
+      className="rounded-lg border border-border bg-card/30 backdrop-blur-sm shadow-sm transition-transform hover:scale-[1.01]"
+    >
+      <AttachmentPreview />
+      <AttachmentInfo />
+      <AttachmentDownload threadId={threadId} />
+    </Attachment>
+  );
+}
+
+function AttachmentDownload({ threadId }: { threadId: string }) {
   const { data } = useAttachmentContext();
   const url = "url" in data ? data.url : undefined;
-  if (!url) return null;
+  const [downloading, setDownloading] = useState(false);
+  if (!url || data.type !== "file") return null;
+
+  const download = async () => {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) {
+      toast.error("اسمح بفتح نافذة التنزيل ثم أعد المحاولة");
+      return;
+    }
+    popup.opener = null;
+    setDownloading(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData.user?.id;
+      if (!userId) throw new Error("يجب تسجيل الدخول لتنزيل المرفق");
+      const signedUrl = await renewOwnedChatAttachmentUrl(
+        url,
+        userId,
+        threadId,
+        async (path, expiresIn) => {
+          const { data: signed, error } = await supabase.storage
+            .from(CHAT_ATTACHMENT_BUCKET)
+            .createSignedUrl(path, expiresIn);
+          return error ? null : signed?.signedUrl ?? null;
+        },
+      );
+      if (!signedUrl) throw new Error("تعذر الوصول إلى هذا المرفق");
+      popup.location.href = signedUrl;
+    } catch (error) {
+      popup.close();
+      toast.error(error instanceof Error ? error.message : "تعذر تنزيل المرفق");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      download={"filename" in data ? data.filename : undefined}
+    <button
+      type="button"
+      onClick={() => void download()}
+      disabled={downloading}
       className="ms-auto text-xs font-semibold text-brand-text hover:text-brand-text/80 transition-colors hover:underline"
     >
-      تنزيل
-    </a>
+      {downloading ? "جارٍ تجهيز التنزيل…" : "تنزيل"}
+    </button>
   );
 }
 

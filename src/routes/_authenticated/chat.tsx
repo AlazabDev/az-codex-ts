@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AzLogo } from "@/components/AzLogo";
 import { cn } from "@/lib/utils";
+import {
+  CHAT_ATTACHMENT_BUCKET,
+  removeThreadAttachmentObjects,
+} from "@/lib/chat-attachments";
 
 export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({
@@ -68,6 +72,19 @@ function ChatLayout() {
   }
 
   async function remove(t: Thread) {
+    const { data: userData } = await supabase.auth.getUser();
+    const userId = userData.user?.id;
+    if (!userId) { toast.error("انتهت الجلسة؛ سجّل الدخول مجددًا"); return; }
+    try {
+      await removeThreadAttachmentObjects(
+        supabase.storage.from(CHAT_ATTACHMENT_BUCKET),
+        userId,
+        t.id,
+      );
+    } catch {
+      toast.error("تعذر حذف مرفقات المحادثة؛ لم تُحذف المحادثة");
+      return;
+    }
     const { error } = await supabase.from("threads").delete().eq("id", t.id);
     if (error) { toast.error("تعذر الحذف"); return; }
     await qc.invalidateQueries({ queryKey: ["threads"] });

@@ -58,11 +58,21 @@ describe('ThreadsGateway', () => {
   };
 
   const mockServer = {
+    use: vi.fn((middleware: NamespaceMiddleware) => {
+      namespaceMiddleware = middleware;
+    }),
     to: vi.fn().mockReturnThis(),
     emit: vi.fn(),
   };
 
+  type NamespaceMiddleware = (
+    client: unknown,
+    next: (error?: Error) => void,
+  ) => void;
+  let namespaceMiddleware: NamespaceMiddleware | undefined;
+
   beforeEach(async () => {
+    namespaceMiddleware = undefined;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ThreadsGateway,
@@ -143,6 +153,28 @@ describe('ThreadsGateway', () => {
     await connection;
     expect(gateway.handleSubscribe(client as never, { threadId: 't1' })).toEqual({ ok: true });
     expect(client.join).toHaveBeenCalledWith('thread:t1');
+  });
+
+  it('rejects invalid credentials in Socket.IO namespace middleware before connection', async () => {
+    mockAuthService.authenticateToken.mockResolvedValue({
+      ok: false,
+      reason: 'invalidToken',
+    });
+    const client = {
+      id: 'early-rejected',
+      handshake: { auth: { token: 'wrong-token' }, headers: {} },
+      data: {},
+    };
+    const next = vi.fn();
+    const completed = new Promise<void>((resolve) => {
+      next.mockImplementation(() => resolve());
+    });
+
+    namespaceMiddleware?.(client, next);
+    await completed;
+
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Authentication required' }));
+    expect(client.data).not.toHaveProperty('authenticated');
   });
 
   it('forwards network-only context and structured additional permissions intact', () => {

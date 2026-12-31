@@ -1,6 +1,7 @@
 /** Unit tests for chat attachment upload staging and path validation. */
 import { ConfigService } from '@nestjs/config';
 import { BusinessException } from '../common/business.exception';
+import { ErrorCode } from '../common/error-codes';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -52,6 +53,22 @@ describe('ChatUploadService', () => {
     expect(path.basename(result.path)).toMatch(/^[0-9a-f-]{36}\.txt$/);
     await expect(fs.readFile(result.path, 'utf8')).resolves.toBe('hello');
   });
+
+  it.each(['image.png', 'image.jpg', 'image.jpeg', 'image.webp', 'image.gif', 'brief.pdf', 'notes.txt', 'notes.md', 'table.csv', 'data.json'])(
+    'accepts approved chat attachment %s',
+    async (filename) => {
+      const result = await service.saveUploadedFile({ filename, stream: streamFromText('allowed') });
+      await expect(fs.readFile(result.path, 'utf8')).resolves.toBe('allowed');
+    },
+  );
+
+  it.each(['payload.exe', 'active.html', 'vector.svg', 'no-extension'])(
+    'rejects unsupported chat attachment %s before writing',
+    async (filename) => {
+      await expect(service.saveUploadedFile({ filename, stream: streamFromText('blocked') }))
+        .rejects.toMatchObject({ errorCode: ErrorCode.chat.fileInvalid });
+    },
+  );
 
   it('resolves only paths inside the upload root', async () => {
     const result = await service.saveUploadedFile({

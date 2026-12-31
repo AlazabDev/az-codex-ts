@@ -11,6 +11,7 @@ import { OnModuleDestroy, UseFilters, UseGuards } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { FilesExceptionFilter } from './files-ws-errors';
 import { ApiKeyGuard } from '../auth/api-key.guard';
+import { socketCorsOrigin } from '../common/socket-cors';
 import {
   FileWatchCoordinatorService,
   type FileWatchChange,
@@ -21,7 +22,7 @@ interface WatchPathMessage {
   leaseId?: string;
 }
 
-@WebSocketGateway({ namespace: '/ws', cors: { origin: '*' } })
+@WebSocketGateway({ namespace: '/ws', cors: { origin: socketCorsOrigin } })
 @UseGuards(ApiKeyGuard)
 @UseFilters(FilesExceptionFilter)
 export class FilesGateway implements OnGatewayDisconnect, OnModuleDestroy {
